@@ -116,6 +116,20 @@ function lerNota(xml, nomeArquivo){
     };
   });
   const servico = txt(inf,"Discriminacao") || txt(inf,"xDescServ");
+
+  // força achar a chave de acesso em qualquer canto do XML
+  let chaveForcada = "";
+  const m50 = xml.match(/\d{50}/);
+  if(m50) chaveForcada = m50[0];
+  if(!chaveForcada){
+    for(const el of doc.getElementsByTagName("*")){
+      for(const at of el.attributes || []){
+        const m = at.value.match(/\d{50}/);
+        if(m){ chaveForcada = m[0]; break; }
+      }
+      if(chaveForcada) break;
+    }
+  }
   const ehNfse = !!(doc.getElementsByTagName("infNFSe")[0] || doc.getElementsByTagName("InfNfse")[0] || doc.getElementsByTagName("NFSe")[0] || doc.getElementsByTagName("DPS")[0] || doc.getElementsByTagName("cTribNac")[0] || doc.getElementsByTagName("xDescServ")[0]);
   const emitN = inf.getElementsByTagName("emit")[0] || inf.getElementsByTagName("prest")[0] || emit;
   const tomaN = inf.getElementsByTagName("toma")[0] || dest;
@@ -158,7 +172,7 @@ function lerNota(xml, nomeArquivo){
     aliquotaIss: txt(inf,"pAliq") || txt(inf,"Aliquota"),
     valorIss: numero(txt(inf,"vISSQN") || txt(inf,"ValorIss")),
     valorLiquido: numero(txt(inf,"vLiq") || txt(inf,"ValorLiquidoNfse")),
-    chaveNfse: txt(inf,"chNFSe") || txt(doc,"chNFSe") || ((inf.getAttribute && inf.getAttribute("Id") || "").replace(/^NFS/, "")),
+    chaveNfse: chaveForcada || txt(inf,"chNFSe") || txt(doc,"chNFSe") || ((inf.getAttribute && inf.getAttribute("Id") || "").replace(/^NFS/, "")),
     nDPS: txt(inf,"nDPS"), serieDPS: txt(inf,"serie"),
     emitenteTipo: txt(inf,"tpEmit"), situacao: txt(inf,"cStat"), finalidade: txt(inf,"finNFSe"),
     ambienteGerador: txt(inf,"ambGer"), tipoAmbiente: txt(inf,"tpAmb"),
