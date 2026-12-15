@@ -465,5 +465,34 @@ function gerarXlsx(linhas, nomeArquivo){
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nomeArquivo;a.click();
 }
 </script>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* família empresarial: Clássico (casa grafite) x Moderno (terminal de contador) */
+body{font-family:Archivo,system-ui,sans-serif!important;background:#101014!important;color:#f4f4f2!important;transition:background .5s,color .5s}
+h1{font-stretch:118%;letter-spacing:-.02em}
+.mono{font-family:'JetBrains Mono',monospace!important;color:#4ade80!important}
+#temaBtn{position:fixed;left:16px;bottom:16px;z-index:9999;border:1px solid rgba(74,222,128,.55);background:#17171d;color:#f4f4f2;border-radius:999px;padding:12px 18px;font-weight:800;font-size:14px;cursor:pointer;box-shadow:0 14px 34px rgba(0,0,0,.45)}
+body.moderno{background:#050807!important;color:#c8f7d4!important;font-family:'JetBrains Mono',monospace!important}
+body.moderno h1,body.moderno h2,body.moderno h3{font-family:'JetBrains Mono',monospace!important;font-stretch:100%}
+body.moderno .drop{border-radius:6px!important;border-color:#2f7a4a!important}
+body.moderno button,body.moderno .btn{border-radius:6px!important}
+body.moderno .card,body.moderno table{border-radius:6px!important}
+@media print{#temaBtn{display:none!important}}
+</style>
+<button id="temaBtn" type="button">◐ Moderno</button>
+<script>
+(function(){
+  var btn=document.getElementById('temaBtn');
+  function aplicar(moderno){
+    document.body.classList.toggle('moderno',moderno);
+    btn.textContent=moderno?'◐ Clássico':'◐ Moderno';
+    try{localStorage.setItem('tema-empresarial',moderno?'moderno':'classico')}catch(e){}
+  }
+  var salvo='classico';
+  try{salvo=localStorage.getItem('tema-empresarial')||'classico'}catch(e){}
+  aplicar(salvo==='moderno');
+  btn.addEventListener('click',function(){aplicar(!document.body.classList.contains('moderno'))});
+})();
+</script>
 </body>
 </html>
