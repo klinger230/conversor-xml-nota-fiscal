@@ -224,13 +224,8 @@ function baixarExcel(){
       linhas.push([...base,i.codigo,i.descricao,i.ncm,i.cfop,i.qtd,i.unidade,i.unitario,i.total,"",n.arquivo]);
     else linhas.push([...base,"","","","","","","","",n.servico,n.arquivo]);
   }
-  const csv = "\ufeff" + linhas.map(l => l.map(c => '"' + String(c ?? "").replace(/"/g,'""') + '"').join(";")).join("\r\n");
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([csv], {type:"text/csv;charset=utf-8"}));
-  a.download = "notas-fiscais.csv";
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  $("status").textContent = "Planilha baixada: notas-fiscais.csv (abre no Excel).";
+  gerarXlsx(linhas, "notas-fiscais.xlsx");
+  $("status").textContent = "Planilha baixada: notas-fiscais.xlsx (Excel de verdade).";
 }
 
 
@@ -418,6 +413,57 @@ document.getElementById('btnFavoritoXml').addEventListener('click',function(){
   d.textContent='Pra favoritar: aperte '+(isMac?'Command + D':'Ctrl + D')+' ou toque na estrela da barra de endereço. Pronto, a gente fica guardadinho aqui pra você.';
   d.style.display='block';
 });
+</script>
+<script>
+// Excel de verdade (.xlsx) gerado no navegador, sem biblioteca
+function gerarXlsx(linhas, nomeArquivo){
+  const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const colLetra=n=>{let s='';n++;while(n>0){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26)}return s};
+  let sheet='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>';
+  linhas.forEach((linha,i)=>{
+    sheet+='<row r="'+(i+1)+'">';
+    linha.forEach((v,j)=>{
+      const ref=colLetra(j)+(i+1);
+      if(typeof v==='number'&&isFinite(v)) sheet+='<c r="'+ref+'"><v>'+v+'</v></c>';
+      else sheet+='<c r="'+ref+'" t="inlineStr"><is><t>'+esc(v==null?'':v)+'</t></is></c>';
+    });
+    sheet+='</row>';
+  });
+  sheet+='</sheetData></worksheet>';
+  const arquivos={
+    '[Content_Types].xml':'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
+    '_rels/.rels':'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+    'xl/workbook.xml':'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Planilha" sheetId="1" r:id="rId1"/></sheets></workbook>',
+    'xl/_rels/workbook.xml.rels':'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
+    'xl/worksheets/sheet1.xml':sheet
+  };
+  const enc=new TextEncoder();
+  const tabelaCrc=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;tabelaCrc[n]=c>>>0}
+  const crc32=bytes=>{let c=0xFFFFFFFF;for(const b of bytes)c=tabelaCrc[(c^b)&0xFF]^(c>>>8);return (c^0xFFFFFFFF)>>>0};
+  const partes=[],central=[];let offset=0;
+  for(const [nome,conteudo] of Object.entries(arquivos)){
+    const nomeB=enc.encode(nome),dados=enc.encode(conteudo),crc=crc32(dados);
+    const local=new DataView(new ArrayBuffer(30));
+    local.setUint32(0,0x04034b50,true);local.setUint16(4,20,true);local.setUint16(8,0,true);
+    local.setUint32(14,crc,true);local.setUint32(18,dados.length,true);local.setUint32(22,dados.length,true);
+    local.setUint16(26,nomeB.length,true);
+    partes.push(new Uint8Array(local.buffer),nomeB,dados);
+    const cen=new DataView(new ArrayBuffer(46));
+    cen.setUint32(0,0x02014b50,true);cen.setUint16(4,20,true);cen.setUint16(6,20,true);
+    cen.setUint32(16,crc,true);cen.setUint32(20,dados.length,true);cen.setUint32(24,dados.length,true);
+    cen.setUint16(28,nomeB.length,true);cen.setUint32(42,offset,true);
+    central.push(new Uint8Array(cen.buffer),nomeB);
+    offset+=30+nomeB.length+dados.length;
+  }
+  let tamCentral=0;central.forEach(p=>tamCentral+=p.length);
+  const fim=new DataView(new ArrayBuffer(22));
+  fim.setUint32(0,0x06054b50,true);
+  const qtd=Object.keys(arquivos).length;
+  fim.setUint16(8,qtd,true);fim.setUint16(10,qtd,true);
+  fim.setUint32(12,tamCentral,true);fim.setUint32(16,offset,true);
+  const blob=new Blob([...partes,...central,new Uint8Array(fim.buffer)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nomeArquivo;a.click();
+}
 </script>
 </body>
 </html>
