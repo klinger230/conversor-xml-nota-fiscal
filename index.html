@@ -127,6 +127,18 @@ body.est2 a,body.est4 a{color:#1d4ed8!important}
   #temaBtn{left:10px!important;top:10px!important;padding:7px 10px!important;font-size:12px!important}
   .wrap{padding-top:76px!important}
 }
+
+/* compartilhar alinhadinho à direita, sem torto */
+#compartilhar{justify-content:flex-end!important;margin:14px 0 10px!important}
+
+/* linha final retinha: feito pelo Klinger e copiar na mesma linha */
+#linhaFinal{display:flex!important;justify-content:space-between!important;align-items:center!important;flex-wrap:nowrap!important;gap:14px!important}
+#linhaFinal footer{flex:0 1 auto!important;white-space:nowrap}
+#linhaFinal #compartilhar{flex:0 0 auto!important;margin:0!important}
+@media(max-width:640px){#linhaFinal{flex-wrap:wrap!important}}
+
+/* copiar link desce pra linha do feito pelo Klinger */
+#compartilhar{transform:translateY(34px)}
 </style>
 <meta property="og:title" content="Conversor de XML de Nota Fiscal">
 <meta property="og:description" content="XML vira Excel, DANFE e DANFSe com chave e QR code — e baixa a oficial pela chave, sem certificado.">
@@ -642,5 +654,62 @@ body.est5{background:#1c0f0f!important;color:#ffecec!important}
 <script>
 (function(){var btn=document.getElementById('temaBtn');if(btn)document.body.appendChild(btn);})();
 </script>
+<style>
+#compartilhar{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:26px 0 8px}
+#compartilhar a,#compartilhar button{border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.08);color:inherit;border-radius:999px;padding:11px 18px;font-weight:750;font-size:14px;cursor:pointer;text-decoration:none}
+@media print{#compartilhar{display:none!important}}
+</style>
+<div id="compartilhar">
+<button type="button" id="btnCopiarLink">🔗 Copiar link</button>
+<a id="shareWa" target="_blank" rel="noopener">WhatsApp</a>
+<a id="shareFb" target="_blank" rel="noopener">Facebook</a>
+<a id="shareX" target="_blank" rel="noopener">Twitter / X</a>
+</div>
+<script>
+(function(){
+  var url=location.href.split('#')[0],titulo=document.title;
+  document.getElementById('shareWa').href='https://wa.me/?text='+encodeURIComponent(titulo+' '+url);
+  document.getElementById('shareFb').href='https://www.facebook.com/sharer/sharer.php?u='+encodeURIComponent(url);
+  document.getElementById('shareX').href='https://twitter.com/intent/tweet?text='+encodeURIComponent(titulo)+'&url='+encodeURIComponent(url);
+  var btn=document.getElementById('btnCopiarLink');
+  btn.addEventListener('click',function(){
+    function ok(){btn.textContent='✓ Link copiado';setTimeout(function(){btn.textContent='🔗 Copiar link'},2200)}
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(url).then(ok)}
+    else{var i=document.createElement('input');i.value=url;document.body.appendChild(i);i.select();document.execCommand('copy');i.remove();ok()}
+  });
+  var rodape=document.querySelector('footer');
+  if(rodape)rodape.parentNode.insertBefore(document.getElementById('compartilhar'),rodape);
+})();
+</script>
+
+<script>
+(function(){
+  var comp=document.getElementById('compartilhar');
+  var fav=document.getElementById('btnFavorito')||document.getElementById('btnFavoritoXml');
+  if(comp&&fav){var sec=fav.closest('section')||fav.parentNode;sec.parentNode.insertBefore(comp,sec.nextSibling)}
+})();
+</script>
+
+<script>
+(function(){
+  var comp=document.getElementById('compartilhar');
+  var fav=document.querySelector('.favorito')||document.getElementById('btnFavoritoXml');
+  if(comp&&fav){var alvo=fav.closest('section')||fav;alvo.parentNode.insertBefore(comp,alvo.nextSibling)}
+})();
+</script>
+
+<script>
+(function(){
+  var comp=document.getElementById('compartilhar'),rodape=document.querySelector('footer');
+  if(comp&&rodape&&!document.getElementById('linhaFinal')){
+    var linha=document.createElement('div');linha.id='linhaFinal';
+    linha.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin:14px 0 10px';
+    comp.parentNode.insertBefore(linha,comp);
+    linha.appendChild(rodape);linha.appendChild(comp);
+    rodape.style.margin='0';comp.style.margin='0';
+  }
+})();
+</script>
+
 </body>
 </html>
