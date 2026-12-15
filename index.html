@@ -367,5 +367,33 @@ document.addEventListener("drop", e => { e.preventDefault(); $("solta").classLis
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
 
 <a href="https://klingersa.com.br/" target="_blank" rel="noopener" style="position:fixed;right:16px;bottom:16px;z-index:9999;background:#ff4b1f;color:#fff;font-family:system-ui,sans-serif;font-weight:700;font-size:14px;padding:13px 20px;border-radius:999px;text-decoration:none;box-shadow:0 10px 28px rgba(0,0,0,.45)">🏠 Confira outros projetos</a>
+
+<section style="margin:28px 0;padding:20px;border:1px solid rgba(74,222,128,.4);border-radius:18px;background:rgba(22,163,74,.08)">
+<h2 style="margin:0 0 8px;font-size:22px">Só tem a chave de acesso?</h2>
+<p style="margin:0 0 14px;line-height:1.55;opacity:.9">Às vezes a nota se perdeu e só sobrou a chave anotada. Cola ela aqui: a gente copia e te leva direto pra consulta oficial, onde você baixa a DANFSe robusta sem certificado.</p>
+<input id="chaveManual" inputmode="numeric" autocomplete="off" placeholder="Cole ou digite os 50 números da chave" style="width:100%;padding:14px 16px;border-radius:12px;border:1px solid rgba(74,222,128,.5);background:rgba(0,0,0,.25);color:inherit;font-size:16px">
+<p id="chaveConta" style="margin:8px 0 0;font-size:13px;opacity:.8">0 de 50 números</p>
+<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:14px">
+<button id="btnChaveManual" disabled style="border:0;border-radius:999px;padding:14px 24px;font-size:16px;font-weight:700;cursor:pointer;background:#16a34a;color:#fff">Copiar a chave e abrir a consulta oficial</button>
+<a href="https://www.nfse.gov.br/consultapublica" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;border-radius:999px;padding:14px 24px;font-size:16px;font-weight:700;text-decoration:none;border:1px solid rgba(74,222,128,.5);color:inherit">Ir direto pro site da DANFSe</a>
+</div>
+</section>
+<script>
+(function(){
+ var inp=document.getElementById('chaveManual'),btn=document.getElementById('btnChaveManual'),conta=document.getElementById('chaveConta');
+ inp.addEventListener('input',function(){
+   var d=inp.value.replace(/\D/g,'').slice(0,50);
+   inp.value=d.replace(/(\d{4})(?=\d)/g,'$1 ');
+   conta.textContent=d.length+' de 50 números'+(d.length===50?' — chave completa, pode ir!':'');
+   btn.disabled=d.length!==50; btn.style.opacity=d.length===50?'1':'.45';
+ });
+ btn.addEventListener('click',function(){
+   var d=inp.value.replace(/\D/g,'');
+   if(d.length!==50)return;
+   if(navigator.clipboard)navigator.clipboard.writeText(d);
+   window.open('https://www.nfse.gov.br/consultapublica','_blank');
+ });
+})();
+</script>
 </body>
 </html>
