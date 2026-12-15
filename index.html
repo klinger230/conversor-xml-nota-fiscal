@@ -116,7 +116,7 @@ function lerNota(xml, nomeArquivo){
     };
   });
   const servico = txt(inf,"Discriminacao") || txt(inf,"xDescServ");
-  const ehNfse = !!(doc.getElementsByTagName("infNFSe")[0] || doc.getElementsByTagName("InfNfse")[0]);
+  const ehNfse = !!(doc.getElementsByTagName("infNFSe")[0] || doc.getElementsByTagName("InfNfse")[0] || doc.getElementsByTagName("NFSe")[0] || doc.getElementsByTagName("DPS")[0] || doc.getElementsByTagName("cTribNac")[0] || doc.getElementsByTagName("xDescServ")[0]);
   const emitN = inf.getElementsByTagName("emit")[0] || inf.getElementsByTagName("prest")[0] || emit;
   const tomaN = inf.getElementsByTagName("toma")[0] || dest;
   const ender = (el) => { const e = el.getElementsByTagName("enderNac")[0] || el.getElementsByTagName("end")[0] || el.getElementsByTagName("Endereco")[0] || el;
