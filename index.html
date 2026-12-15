@@ -47,6 +47,23 @@
     .valor{color:#111}
     th{color:#444}th,td{border-bottom:1px solid #ddd}
   }
+
+  #danfe{display:none}
+  .danfe-doc{background:#fff;color:#111;border:1.5px solid #111;padding:14px;font-size:12px;margin-bottom:18px}
+  .danfe-doc .topo{display:grid;grid-template-columns:1.3fr .7fr 1.2fr;border:1px solid #111}
+  .danfe-doc .topo>div{padding:10px;border-right:1px solid #111}
+  .danfe-doc .topo>div:last-child{border-right:0}
+  .danfe-doc h3{font-size:15px;margin-bottom:4px}
+  .danfe-doc .rot{font-size:9.5px;text-transform:uppercase;color:#444;letter-spacing:.04em}
+  .danfe-doc .caixa{border:1px solid #111;border-top:0;padding:8px 10px}
+  .danfe-doc table{font-size:11px;margin-top:0}
+  .danfe-doc th,.danfe-doc td{border-bottom:1px solid #999;padding:5px 6px}
+  .danfe-doc .chave{font-family:monospace;font-size:13px;letter-spacing:1px;word-break:break-all}
+  .danfe-doc svg{width:100%;height:52px}
+  @media print{
+    body.imprimindo-danfe .wrap>*{display:none!important}
+    body.imprimindo-danfe #danfe{display:block!important}
+  }
 </style>
 </head>
 <body>
@@ -63,11 +80,13 @@
 
   <div class="acoes">
     <button class="btn btn-main" id="btnExcel" disabled onclick="baixarExcel()">Baixar Excel</button>
-    <button class="btn btn-sec" id="btnPdf" disabled onclick="window.print()">Gerar PDF</button>
+    <button class="btn btn-sec" id="btnDanfe" disabled onclick="gerarDanfe()">Gerar DANFE (PDF)</button>
+    <button class="btn btn-sec" id="btnPdf" disabled onclick="window.print()">Gerar PDF resumo</button>
     <button class="btn btn-sec" id="btnLimpar" disabled onclick="limpar()">Limpar</button>
   </div>
   <div id="status">Nenhum XML escolhido ainda.</div>
   <div id="notas"></div>
+  <div id="danfe"></div>
 </div>
 
 <script>
@@ -108,7 +127,15 @@ function lerNota(xml, nomeArquivo){
     destinatario: txt(dest,"xNome") || txt(dest,"RazaoSocial"),
     cnpjDestinatario: txt(dest,"CNPJ") || txt(dest,"Cpf"),
     valor: numero(txt(total,"vNF") || txt(total,"ValorLiquidoNfse") || txt(inf,"ValorServicos")),
-    servico, itens
+    servico, itens,
+    protocolo: txt(doc,"nProt"),
+    natureza: txt(ide,"natOp"),
+    enderecoEmitente: [txt(emit,"xLgr"),txt(emit,"nro"),txt(emit,"xBairro"),txt(emit,"xMun"),txt(emit,"UF"),txt(emit,"CEP")].filter(Boolean).join(", "),
+    enderecoDestinatario: [txt(dest,"xLgr"),txt(dest,"nro"),txt(dest,"xBairro"),txt(dest,"xMun"),txt(dest,"UF"),txt(dest,"CEP")].filter(Boolean).join(", "),
+    ieEmitente: txt(emit,"IE"),
+    baseIcms: numero(txt(total,"vBC")), valorIcms: numero(txt(total,"vICMS")),
+    valorProdutos: numero(txt(total,"vProd")), valorFrete: numero(txt(total,"vFrete")),
+    valorDesconto: numero(txt(total,"vDesc"))
   };
 }
 
@@ -125,7 +152,7 @@ async function adicionar(files){
 }
 function render(){
   const tem = notas.length > 0;
-  $("btnExcel").disabled = $("btnPdf").disabled = $("btnLimpar").disabled = !tem;
+  $("btnExcel").disabled = $("btnPdf").disabled = $("btnDanfe").disabled = $("btnLimpar").disabled = !tem;
   $("notas").innerHTML = notas.map(n => `
     <div class="nota">
       <h2>Nota ${n.numero || "s/n"}${n.serie ? " · série " + n.serie : ""} — <span class="valor">${dinheiro(n.valor)}</span></h2>
@@ -156,6 +183,49 @@ function baixarExcel(){
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   $("status").textContent = "Planilha baixada: notas-fiscais.csv (abre no Excel).";
 }
+
+function gerarDanfe(){
+  $("danfe").innerHTML = notas.map((n,i) => `
+  <div class="danfe-doc">
+    <div class="topo">
+      <div><div class="rot">Emitente</div><h3>${n.emitente || "—"}</h3>
+        <div>${n.enderecoEmitente || ""}</div>
+        <div>CNPJ ${n.cnpjEmitente || "—"}${n.ieEmitente ? " · IE " + n.ieEmitente : ""}</div></div>
+      <div style="text-align:center"><h3>DANFE</h3>
+        <div>Documento Auxiliar da<br>Nota Fiscal Eletrônica</div>
+        <div style="margin-top:6px">Nº <b>${n.numero || "—"}</b><br>Série <b>${n.serie || "—"}</b></div></div>
+      <div><div class="rot">Chave de acesso</div>
+        <svg id="barras${i}"></svg>
+        <div class="chave">${(n.chave || "").replace(/(.{4})/g, "$1 ").trim() || "—"}</div>
+        ${n.protocolo ? `<div style="margin-top:6px"><span class="rot">Protocolo de autorização</span><br>${n.protocolo}</div>` : ""}</div>
+    </div>
+    <div class="caixa"><span class="rot">Natureza da operação</span><br>${n.natureza || "—"} · Emissão: ${dataBR(n.data)}</div>
+    <div class="caixa"><span class="rot">Destinatário / Remetente</span><br>
+      <b>${n.destinatario || "—"}</b> · CNPJ/CPF ${n.cnpjDestinatario || "—"}<br>${n.enderecoDestinatario || ""}</div>
+    <div class="caixa" style="padding:0">
+      <table><tr><th>Código</th><th>Descrição</th><th>NCM</th><th>CFOP</th><th>Un</th><th class="num">Qtd</th><th class="num">V. unit.</th><th class="num">V. total</th></tr>
+      ${n.itens.map(it => `<tr><td>${it.codigo}</td><td>${it.descricao}</td><td>${it.ncm}</td><td>${it.cfop}</td><td>${it.unidade}</td>
+        <td class="num">${it.qtd}</td><td class="num">${dinheiro(it.unitario)}</td><td class="num">${dinheiro(it.total)}</td></tr>`).join("")}
+      ${n.servico ? `<tr><td colspan="8">${n.servico}</td></tr>` : ""}
+      </table></div>
+    <div class="caixa" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px">
+      <span>Base ICMS: <b>${dinheiro(n.baseIcms)}</b></span>
+      <span>Valor ICMS: <b>${dinheiro(n.valorIcms)}</b></span>
+      <span>Produtos: <b>${dinheiro(n.valorProdutos)}</b></span>
+      <span>Frete: <b>${dinheiro(n.valorFrete)}</b></span>
+      <span>Desconto: <b>${dinheiro(n.valorDesconto)}</b></span>
+      <span style="font-size:15px">Total da nota: <b>${dinheiro(n.valor)}</b></span>
+    </div>
+    <div class="caixa" style="font-size:10.5px;color:#333">DANFE gerada a partir do XML pelo conversor do Klinger. A validade da nota é a do XML autorizado — confira a chave de acesso no portal da NF-e.</div>
+  </div>`).join("");
+  notas.forEach((n,i) => {
+    if(n.chave && window.JsBarcode){
+      try { JsBarcode("#barras"+i, n.chave, {format:"CODE128C", displayValue:false, margin:0, height:52}); } catch(e){}
+    }
+  });
+  document.body.classList.add("imprimindo-danfe");
+  setTimeout(() => { window.print(); document.body.classList.remove("imprimindo-danfe"); }, 350);
+}
 function limpar(){ notas = []; render(); $("status").textContent = "Nenhum XML escolhido ainda."; }
 
 $("solta").addEventListener("click", () => $("seletor").click());
@@ -164,5 +234,6 @@ document.addEventListener("dragover", e => { e.preventDefault(); $("solta").clas
 document.addEventListener("dragleave", () => $("solta").classList.remove("sobre"));
 document.addEventListener("drop", e => { e.preventDefault(); $("solta").classList.remove("sobre"); adicionar(e.dataTransfer.files); });
 </script>
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
 </body>
 </html>
