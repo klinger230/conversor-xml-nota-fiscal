@@ -48,7 +48,10 @@
     th{color:#444}th,td{border-bottom:1px solid #ddd}
   }
 
-  #danfe{display:none}
+  #danfe{display:none;overflow-x:auto;margin-top:18px}
+  #danfe.visivel{display:block}
+  .danfe-doc{min-width:720px}
+  @media print{.danfe-doc{min-width:0}}
   .danfe-doc{background:#fff;color:#111;border:1.5px solid #111;padding:14px;font-size:12px;margin-bottom:18px}
   .danfe-doc .topo{display:grid;grid-template-columns:1.3fr .7fr 1.2fr;border:1px solid #111}
   .danfe-doc .topo>div{padding:10px;border-right:1px solid #111}
@@ -81,7 +84,7 @@
   <div class="acoes">
     <button class="btn btn-main" id="btnExcel" disabled onclick="baixarExcel()">Baixar Excel</button>
     <button class="btn btn-sec" id="btnDanfe" disabled onclick="gerarDanfe()">Gerar DANFE / DANFSe (PDF)</button>
-    <button class="btn btn-sec" id="btnPdf" disabled onclick="window.print()">Gerar PDF resumo</button>
+    <button class="btn btn-sec" id="btnPdf" disabled onclick="window.print()">PDF resumo simples</button>
     <button class="btn btn-sec" id="btnLimpar" disabled onclick="limpar()">Limpar</button>
   </div>
   <div id="status">Nenhum XML escolhido ainda.</div>
@@ -117,19 +120,9 @@ function lerNota(xml, nomeArquivo){
   });
   const servico = txt(inf,"Discriminacao") || txt(inf,"xDescServ");
 
-  // força achar a chave de acesso em qualquer canto do XML
   let chaveForcada = "";
   const m50 = xml.match(/\d{50}/);
   if(m50) chaveForcada = m50[0];
-  if(!chaveForcada){
-    for(const el of doc.getElementsByTagName("*")){
-      for(const at of el.attributes || []){
-        const m = at.value.match(/\d{50}/);
-        if(m){ chaveForcada = m[0]; break; }
-      }
-      if(chaveForcada) break;
-    }
-  }
   const ehNfse = !!(doc.getElementsByTagName("infNFSe")[0] || doc.getElementsByTagName("InfNfse")[0] || doc.getElementsByTagName("NFSe")[0] || doc.getElementsByTagName("DPS")[0] || doc.getElementsByTagName("cTribNac")[0] || doc.getElementsByTagName("xDescServ")[0]);
   const emitN = inf.getElementsByTagName("emit")[0] || inf.getElementsByTagName("prest")[0] || emit;
   const tomaN = inf.getElementsByTagName("toma")[0] || dest;
@@ -209,6 +202,8 @@ function render(){
       <div class="linha">Destinatário: <b>${n.destinatario || "—"}</b> ${n.cnpjDestinatario ? "(" + n.cnpjDestinatario + ")" : ""}</div>
       <div class="linha">Data: <b>${dataBR(n.data)}</b>${n.chave ? " · Chave: " + n.chave : ""}</div>
       ${n.servico ? `<div class="linha">Serviço: ${n.servico}</div>` : ""}
+      ${n.ehNfse && (n.chaveNfse||n.chave) ? `<div class="linha" style="margin-top:10px"><button class="btn btn-main" style="padding:12px 18px;font-size:15px" onclick="abrirConsultaOficial('${(n.chaveNfse||n.chave).replace(/\D/g,'')}')">Baixar DANFSe oficial pela chave (sem certificado)</button></div>
+      <div class="linha">A chave vai copiada: é só colar na Consulta Pública oficial e resolver a verificação de segurança. O PDF robusto sai de lá, direto do governo.</div>` : ""}
       ${n.itens.length ? `<div class="rolagem"><table>
         <tr><th>Código</th><th>Descrição</th><th>NCM</th><th>CFOP</th><th class="num">Qtd</th><th class="num">Unitário</th><th class="num">Total</th></tr>
         ${n.itens.map(i => `<tr><td>${i.codigo}</td><td>${i.descricao}</td><td>${i.ncm}</td><td>${i.cfop}</td>
@@ -304,6 +299,11 @@ function danfseHTML(n,i){
     </div>
   </div>`;
 }
+async function abrirConsultaOficial(chave){
+  try { await navigator.clipboard.writeText(chave); $("status").textContent = "Chave copiada. Cole na Consulta Pública oficial que abriu."; }
+  catch(e){ $("status").textContent = "Chave da NFS-e: " + chave; }
+  window.open("https://www.nfse.gov.br/consultapublica", "_blank");
+}
 function gerarDanfe(){
   $("danfe").innerHTML = notas.map((n,i) => n.ehNfse ? danfseHTML(n,i) : `
   <div class="danfe-doc">
@@ -347,10 +347,15 @@ function gerarDanfe(){
       try { JsBarcode("#barras"+i, n.chave, {format:"CODE128C", displayValue:false, margin:0, height:52}); } catch(e){}
     }
   });
+  $("danfe").classList.add("visivel");
+  $("danfe").scrollIntoView({behavior:"smooth"});
   document.body.classList.add("imprimindo-danfe");
-  setTimeout(() => { window.print(); document.body.classList.remove("imprimindo-danfe"); }, 350);
+  const limparImpressao = () => document.body.classList.remove("imprimindo-danfe");
+  window.addEventListener("afterprint", limparImpressao, {once:true});
+  setTimeout(() => window.print(), 600);
+  setTimeout(limparImpressao, 60000);
 }
-function limpar(){ notas = []; render(); $("status").textContent = "Nenhum XML escolhido ainda."; }
+function limpar(){ notas = []; $("danfe").classList.remove("visivel"); $("danfe").innerHTML=""; render(); $("status").textContent = "Nenhum XML escolhido ainda."; }
 
 $("solta").addEventListener("click", () => $("seletor").click());
 $("seletor").addEventListener("change", e => adicionar(e.target.files));
@@ -360,5 +365,7 @@ document.addEventListener("drop", e => { e.preventDefault(); $("solta").classLis
 </script>
 <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+
+<a href="https://klingersa.com.br/" target="_blank" rel="noopener" style="position:fixed;right:16px;bottom:16px;z-index:9999;background:#ff4b1f;color:#fff;font-family:system-ui,sans-serif;font-weight:700;font-size:14px;padding:13px 20px;border-radius:999px;text-decoration:none;box-shadow:0 10px 28px rgba(0,0,0,.45)">🏠 Confira outros projetos</a>
 </body>
 </html>
