@@ -83,12 +83,37 @@ section{border-color:rgba(96,165,250,.35)!important;background:rgba(96,165,250,.
 table{width:100%}
 th,td{padding:14px 16px!important}
 footer{margin-top:44px!important;opacity:.75}
+
+/* espacinho entre abas, área e botões */
+#abaXml,#abaChave{margin-bottom:22px}
+.solta{margin-top:6px!important;margin-bottom:30px!important}
+.acoes{display:flex;gap:16px;flex-wrap:wrap;margin:8px 0 22px}
+#status{margin-top:6px}
+
+/* contraste nos estilos claros: texto escuro de verdade */
+body.est2,body.est4{color:#191410!important}
+body.est2 h1,body.est2 h2,body.est2 h3,body.est2 p,body.est2 div,body.est2 span,body.est2 td,
+body.est4 h1,body.est4 h2,body.est4 h3,body.est4 p,body.est4 div,body.est4 span,body.est4 td{color:#191410!important}
+body.est2 .btn-sec,body.est4 .btn-sec{background:#fff!important;color:#191410!important;border:1px solid #d8d2c4!important}
+body.est2 section,body.est4 section{background:rgba(255,255,255,.75)!important;border-color:#d8d2c4!important}
+body.est2 .solta,body.est4 .solta{background:rgba(255,255,255,.7)!important}
+body.est2 input,body.est4 input{color:#191410!important;background:#fff!important}
+body.est2 .mono{color:#b45309!important}body.est4 .mono{color:#92400e!important}
+
+/* contraste fino nos claros: negritos, aviso e botões apagados */
+body.est2 b,body.est2 strong,body.est4 b,body.est4 strong{color:#7c2d12!important}
+body.est2 .aviso,body.est4 .aviso{background:#fff!important;color:#191410!important;border:1px solid #d8d2c4!important}
+body.est2 .aviso b,body.est2 .aviso strong,body.est4 .aviso b,body.est4 .aviso strong{color:#7c2d12!important}
+body.est2 button:disabled,body.est4 button:disabled{opacity:.75!important;color:#4b4234!important}
+body.est2 .btn-main:disabled,body.est4 .btn-main:disabled{background:#93b4f5!important;color:#fff!important}
+body.est2 a,body.est4 a{color:#1d4ed8!important}
 </style>
 <meta property="og:title" content="Conversor de XML de Nota Fiscal">
 <meta property="og:description" content="XML vira Excel, DANFE e DANFSe com chave e QR code — e baixa a oficial pela chave, sem certificado.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://klinger230.github.io/conversor-xml-nota-fiscal/">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="https://klinger230.github.io/conversor-xml-nota-fiscal/capa.png">
+<meta name="twitter:card" content="summary_large_image">
 </head>
 <body>
 <div class="wrap">
@@ -96,6 +121,12 @@ footer{margin-top:44px!important;opacity:.75}
   <p class="sub">Transforme o <b>XML da NF-e e da NFS-e</b> em <b>Excel</b> e <b>PDF</b>, grátis e privado: tudo roda no seu navegador, <b>nenhum arquivo é enviado</b> para servidor nenhum.</p>
   <div class="aviso"><strong>Como funciona:</strong> escolha um ou vários arquivos XML de nota fiscal. A gente lê, mostra o resumo na tela e você baixa a planilha ou gera o PDF. Sem cadastro, sem anúncio.</div>
 
+
+  <div style="display:flex;gap:12px;margin:34px 0 0;flex-wrap:wrap">
+    <button id="abaXml" class="btn btn-main" type="button">XML da nota</button>
+    <button id="abaChave" class="btn btn-sec" type="button">Chave de acesso</button>
+  </div>
+  <div id="painelChave"></div>
   <div class="solta" id="solta">
     <div class="grande">Toque para escolher os XML</div>
     <div>ou arraste os arquivos para cá (pode ser vários de uma vez)</div>
@@ -508,6 +539,65 @@ body.moderno .card,body.moderno table{border-radius:6px!important}
   try{salvo=localStorage.getItem('tema-empresarial')||'classico'}catch(e){}
   aplicar(salvo==='moderno');
   btn.addEventListener('click',function(){aplicar(!document.body.classList.contains('moderno'))});
+})();
+</script>
+
+<script>
+(function(){
+  var painel=document.getElementById('painelChave');
+  var secao=document.getElementById('chaveManual').closest('section');
+  secao.style.display='none';
+  painel.appendChild(secao);
+  var abaXml=document.getElementById('abaXml'),abaChave=document.getElementById('abaChave');
+  function mostrar(chave){
+    secao.style.display=chave?'block':'none';
+    document.getElementById('solta').style.display=chave?'none':'';
+    document.querySelector('.acoes').style.display=chave?'none':'';
+    document.getElementById('status').style.display=chave?'none':'';
+    abaXml.className='btn '+(chave?'btn-sec':'btn-main');
+    abaChave.className='btn '+(chave?'btn-main':'btn-sec');
+    if(chave)document.getElementById('chaveManual').focus();
+  }
+  abaXml.addEventListener('click',function(){mostrar(false)});
+  abaChave.addEventListener('click',function(){mostrar(true)});
+})();
+</script>
+<style>
+#estilosXml{position:fixed;right:16px;top:16px;z-index:9998;display:flex;gap:8px;background:rgba(10,10,14,.72);padding:10px 12px;border-radius:999px;backdrop-filter:blur(8px)}
+#estilosXml button{width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,.65);cursor:pointer;padding:0}
+body.est2{background:#fbfbf7!important;color:#1a1a1a!important}
+body.est3{background:#17102b!important;color:#efe9ff!important}
+body.est4{background:#f6e8c8!important;color:#2b2110!important}
+body.est5{background:#1c0f0f!important;color:#ffecec!important}
+@media print{#estilosXml{display:none!important}}
+</style>
+<div id="estilosXml" title="Estilos do XML">
+<button type="button" data-est="1" style="background:#2563eb" aria-label="Azul nota fiscal"></button>
+<button type="button" data-est="2" style="background:#fbfbf7" aria-label="Documento branco"></button>
+<button type="button" data-est="3" style="background:#7c3aed" aria-label="Roxo gov"></button>
+<button type="button" data-est="4" style="background:#f6e8c8" aria-label="Papel carbono"></button>
+<button type="button" data-est="5" style="background:#dc2626" aria-label="Carimbo vermelho"></button>
+</div>
+<script>
+(function(){
+  function aplicar(n){
+    document.body.classList.remove('est2','est3','est4','est5');
+    if(n>1)document.body.classList.add('est'+n);
+    try{localStorage.setItem('estilo-xml',String(n))}catch(e){}
+  }
+  var salvo=1;try{salvo=parseInt(localStorage.getItem('estilo-xml')||'1')}catch(e){}
+  aplicar(salvo);
+  document.querySelectorAll('#estilosXml button').forEach(function(b){
+    b.addEventListener('click',function(){aplicar(parseInt(b.dataset.est))});
+  });
+})();
+</script>
+
+<script>
+(function(){
+  var fav=document.getElementById('btnFavoritoXml').closest('section');
+  var notas=document.getElementById('notas');
+  notas.parentNode.insertBefore(fav,notas.nextSibling);
 })();
 </script>
 </body>
