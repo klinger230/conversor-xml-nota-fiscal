@@ -67,7 +67,7 @@
     body.imprimindo-danfe .wrap>*{display:none!important}
     body.imprimindo-danfe #danfe{display:block!important}
   }
-</style>
+@media print{.favorito,.drop,button{display:none!important}}</style>
 <meta property="og:title" content="Conversor de XML de Nota Fiscal">
 <meta property="og:description" content="XML vira Excel, DANFE e DANFSe com chave e QR code — e baixa a oficial pela chave, sem certificado.">
 <meta property="og:type" content="website">
@@ -389,8 +389,10 @@ document.addEventListener("drop", e => { e.preventDefault(); $("solta").classLis
  inp.addEventListener('input',function(){
    var d=inp.value.replace(/\D/g,'').slice(0,50);
    inp.value=d.replace(/(\d{4})(?=\d)/g,'$1 ');
-   conta.textContent=d.length+' de 50 números'+(d.length===50?' — chave completa, pode ir!':'');
-   btn.disabled=d.length!==50; btn.style.opacity=d.length===50?'1':'.45';
+   var dvOk=false;
+   if(d.length===50){var soma=0,peso=2;for(var i=48;i>=0;i--){soma+=parseInt(d[i])*peso;peso=peso===9?2:peso+1}var dv=11-(soma%11);if(dv>=10)dv=0;dvOk=(dv===parseInt(d[49]));}
+   conta.textContent=d.length+' de 50 números'+(d.length===50?(dvOk?' — chave completa e conferida, pode ir!':' — opa, essa chave não fecha: confere se algum número foi digitado errado'):'');
+   btn.disabled=!(d.length===50&&dvOk); btn.style.opacity=(d.length===50&&dvOk)?'1':'.45';
  });
  btn.addEventListener('click',function(){
    var d=inp.value.replace(/\D/g,'');
@@ -399,6 +401,23 @@ document.addEventListener("drop", e => { e.preventDefault(); $("solta").classLis
    window.open('https://www.nfse.gov.br/consultapublica','_blank');
  });
 })();
+</script>
+
+<section style="margin:28px 0;padding:20px;border:1px solid rgba(74,222,128,.4);border-radius:18px;background:rgba(22,163,74,.08)">
+<b style="font-size:18px">Gostou? Salva nos favoritos ⭐</b>
+<p style="margin:8px 0 14px;line-height:1.55;opacity:.9">Aqui você não vai se arrepender: quando a nota chegar, a ferramenta já está te esperando. E se conhecer alguém com a mesma dor, manda pra ela.</p>
+<p id="favDicaXml" style="display:none;line-height:1.55;margin:0 0 12px"></p>
+<div style="display:flex;gap:12px;flex-wrap:wrap">
+<button id="btnFavoritoXml" style="border:0;border-radius:999px;padding:13px 22px;font-size:15px;font-weight:700;cursor:pointer;background:#16a34a;color:#fff">Adicionar aos favoritos</button>
+<a href="https://wa.me/?text=Olha%20isso%3A%20conversor%20de%20XML%20de%20nota%20fiscal%20pra%20Excel%20e%20DANFSe%2C%20sem%20certificado%20e%20sem%20enviar%20nada%3A%20https%3A%2F%2Fklinger230.github.io%2Fconversor-xml-nota-fiscal%2F" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;border-radius:999px;padding:13px 22px;font-size:15px;font-weight:700;text-decoration:none;border:1px solid rgba(74,222,128,.5);color:inherit">Compartilhar no WhatsApp</a>
+</div>
+</section>
+<script>
+document.getElementById('btnFavoritoXml').addEventListener('click',function(){
+  var isMac=/Mac/i.test(navigator.platform),d=document.getElementById('favDicaXml');
+  d.textContent='Pra favoritar: aperte '+(isMac?'Command + D':'Ctrl + D')+' ou toque na estrela da barra de endereço. Pronto, a gente fica guardadinho aqui pra você.';
+  d.style.display='block';
+});
 </script>
 </body>
 </html>
