@@ -1,0 +1,2626 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Conversor de XML de Nota Fiscal — Excel e PDF sem enviar arquivos</title>
+  <meta name="description" content="Converta o XML da NF-e e da NFS-e para Excel e PDF grátis, direto no navegador. Seus arquivos não saem do seu aparelho.">
+
+  <!-- Open Graph & Twitter -->
+  <meta property="og:title" content="Conversor de XML de Nota Fiscal">
+  <meta property="og:description" content="XML vira Excel, DANFE e DANFSe com chave e QR code — e baixa a oficial pela chave, sem certificado.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://klinger230.github.io/conversor-xml-nota-fiscal/">
+  <meta property="og:image" content="https://klinger230.github.io/conversor-xml-nota-fiscal/capa.png">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Bibliotecas para Código de Barras (DANFE) e QR Code (DANFSe) -->
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js" defer></script>
+
+  <style>
+    /* ==========================================================================
+       DESIGN TOKENS — MODO CLARO (PADRÃO) & MODO ESCURO (REFINADO)
+       ========================================================================== */
+    :root {
+      --bg: #f8fafc;
+      --bg-subtle: #f1f5f9;
+      --surface: #ffffff;
+      --surface-hover: #f8fafc;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+
+      --text: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --primary-border: #bfdbfe;
+
+      --emerald: #059669;
+      --emerald-hover: #047857;
+      --emerald-soft: #ecfdf5;
+      --emerald-border: #a7f3d0;
+
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --danger-border: #fecaca;
+
+      --header-bg: rgba(248, 250, 252, 0.85);
+      --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
+      --shadow-md: 0 10px 30px -6px rgba(15, 23, 42, 0.07), 0 4px 12px -4px rgba(15, 23, 42, 0.04);
+      --ring: 0 0 0 3px rgba(37, 99, 235, 0.22);
+
+      --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --radius-xl: 20px;
+      --radius-pill: 999px;
+    }
+
+    html[data-theme="dark"] {
+      --bg: #0b1120;
+      --bg-subtle: #0f172a;
+      --surface: #111827;
+      --surface-hover: #1e293b;
+      --border: #1e293b;
+      --border-strong: #334155;
+
+      --text: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --primary-soft: rgba(59, 130, 246, 0.12);
+      --primary-border: rgba(59, 130, 246, 0.3);
+
+      --emerald: #10b981;
+      --emerald-hover: #059669;
+      --emerald-soft: rgba(16, 185, 129, 0.12);
+      --emerald-border: rgba(16, 185, 129, 0.28);
+
+      --danger: #f87171;
+      --danger-soft: rgba(239, 68, 68, 0.12);
+      --danger-border: rgba(239, 68, 68, 0.3);
+
+      --header-bg: rgba(11, 17, 32, 0.85);
+      --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
+      --shadow-sm: 0 4px 12px rgba(0, 0, 0, 0.28);
+      --shadow-md: 0 16px 40px -8px rgba(0, 0, 0, 0.45);
+      --ring: 0 0 0 3px rgba(59, 130, 246, 0.35);
+    }
+
+    /* ==========================================================================
+       RESET & BASE
+       ========================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.55;
+      display: flex;
+      flex-direction: column;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    button, input, a {
+      font-family: inherit;
+    }
+
+    button:focus-visible,
+    a:focus-visible,
+    input:focus-visible,
+    .dropzone:focus-visible {
+      outline: none;
+      box-shadow: var(--ring);
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    /* ==========================================================================
+       1. HEADER (FIXO, BLUR, 64px)
+       ========================================================================== */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      height: 64px;
+      background: var(--header-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header-inner {
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--text);
+    }
+
+    .brand-logo {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: var(--primary);
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      box-shadow: var(--shadow-xs);
+      flex-shrink: 0;
+    }
+
+    .brand-name {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+    }
+
+    .brand-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: var(--radius-pill);
+      background: var(--emerald-soft);
+      color: var(--emerald);
+      border: 1px solid var(--emerald-border);
+      letter-spacing: 0.01em;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-secondary);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+
+    .header-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: none;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .header-link:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+
+    /* ==========================================================================
+       2. HERO COMPACTO
+       ========================================================================== */
+    .hero {
+      padding: 40px 0 28px;
+      text-align: center;
+    }
+
+    .privacy-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 13px;
+      border-radius: var(--radius-pill);
+      background: var(--emerald-soft);
+      border: 1px solid var(--emerald-border);
+      color: var(--emerald);
+      font-size: 12.5px;
+      font-weight: 600;
+      margin-bottom: 16px;
+    }
+
+    .hero h1 {
+      font-size: clamp(26px, 4vw, 38px);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+      color: var(--text);
+      max-width: 720px;
+      margin: 0 auto 12px;
+    }
+
+    .hero-sub {
+      font-size: clamp(14.5px, 1.6vw, 16px);
+      color: var(--text-secondary);
+      max-width: 640px;
+      margin: 0 auto;
+      line-height: 1.6;
+    }
+
+    /* ==========================================================================
+       3. CARD PRINCIPAL DA FERRAMENTA
+       ========================================================================== */
+    .main-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+    }
+
+    .card-tabs-header {
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .segmented-control {
+      display: inline-flex;
+      padding: 4px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      gap: 4px;
+      box-shadow: var(--shadow-xs);
+    }
+
+    .seg-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 9px 18px;
+      border: 0;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .seg-btn:hover {
+      color: var(--text);
+    }
+
+    .seg-btn.active {
+      background: var(--primary);
+      color: #ffffff;
+      box-shadow: var(--shadow-xs);
+    }
+
+    .card-body {
+      padding: 28px 28px 32px;
+    }
+
+    /* Dropzone */
+    .dropzone {
+      border: 1.5px dashed var(--border-strong);
+      border-radius: var(--radius-lg);
+      background: var(--bg-subtle);
+      padding: 40px 24px 28px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.15s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .dropzone:hover,
+    .dropzone.drag-over {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    .dropzone-icon {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background: var(--primary-soft);
+      border: 1px solid var(--primary-border);
+      color: var(--primary);
+      display: grid;
+      place-items: center;
+      margin-bottom: 4px;
+    }
+
+    .dropzone-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .dropzone-sub {
+      font-size: 13.5px;
+      color: var(--text-secondary);
+    }
+
+    .sample-row {
+      margin-top: 12px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      width: 100%;
+      max-width: 360px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .btn-sample {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: transparent;
+      border: 0;
+      color: var(--primary);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 4px 10px;
+      border-radius: var(--radius-sm);
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .btn-sample:hover {
+      background: var(--primary-soft);
+      color: var(--primary-hover);
+    }
+
+    /* Barra de Ações */
+    .actions-toolbar {
+      margin-top: 22px;
+      padding: 16px;
+      border-radius: var(--radius-lg);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .actions-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      height: 42px;
+      padding: 0 16px;
+      border-radius: var(--radius-md);
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      text-decoration: none;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease, transform 0.1s ease;
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #ffffff;
+      box-shadow: var(--shadow-xs);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+
+    .btn-emerald {
+      background: var(--emerald);
+      color: #ffffff;
+      box-shadow: var(--shadow-xs);
+    }
+
+    .btn-emerald:hover:not(:disabled) {
+      background: var(--emerald-hover);
+    }
+
+    .btn-outline {
+      background: var(--surface);
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+
+    .btn-outline:hover:not(:disabled) {
+      background: var(--surface-hover);
+      border-color: var(--text-muted);
+    }
+
+    .btn-danger-ghost {
+      background: transparent;
+      color: var(--danger);
+      border-color: transparent;
+      margin-left: auto;
+    }
+
+    .btn-danger-ghost:hover:not(:disabled) {
+      background: var(--danger-soft);
+      border-color: var(--danger-border);
+    }
+
+    .status-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--text-secondary);
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .status-line.ok .status-dot {
+      background: var(--emerald);
+      box-shadow: 0 0 0 3px var(--emerald-soft);
+    }
+
+    .status-line.err .status-dot {
+      background: var(--danger);
+      box-shadow: 0 0 0 3px var(--danger-soft);
+    }
+
+    /* ==========================================================================
+       PAINEL DE KPIs
+       ========================================================================== */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-top: 22px;
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+      box-shadow: var(--shadow-xs);
+    }
+
+    .kpi-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 6px;
+    }
+
+    .kpi-value {
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--text);
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    .kpi-value.money {
+      color: var(--emerald);
+    }
+
+    .kpi-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 4px;
+    }
+
+    /* ==========================================================================
+       LISTA DE NOTAS CARREGADAS
+       ========================================================================== */
+    .notas-list {
+      margin-top: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .nota-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px 22px;
+      box-shadow: var(--shadow-xs);
+      transition: border-color 0.15s ease;
+    }
+
+    .nota-card:hover {
+      border-color: var(--border-strong);
+    }
+
+    .nota-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .nota-title-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .nota-title-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .badge-tipo {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: var(--radius-pill);
+      letter-spacing: 0.03em;
+    }
+
+    .badge-nfe {
+      background: var(--primary-soft);
+      color: var(--primary);
+      border: 1px solid var(--primary-border);
+    }
+
+    .badge-nfse {
+      background: var(--emerald-soft);
+      color: var(--emerald);
+      border: 1px solid var(--emerald-border);
+    }
+
+    .nota-heading {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .nota-date {
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    .nota-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .nota-valor {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--emerald);
+      letter-spacing: -0.02em;
+    }
+
+    .btn-remove-nota {
+      width: 30px;
+      height: 30px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn-remove-nota:hover {
+      background: var(--danger-soft);
+      color: var(--danger);
+      border-color: var(--danger-border);
+    }
+
+    .parties-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px 20px;
+      margin-bottom: 14px;
+    }
+
+    .info-block {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .info-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    .info-value {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      word-break: break-word;
+    }
+
+    .info-doc {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+
+    .chave-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+
+    .chave-text-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .chave-val {
+      font-size: 12.5px;
+      color: var(--text);
+      word-break: break-all;
+    }
+
+    .btn-copy-sm {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn-copy-sm:hover {
+      background: var(--primary-soft);
+      color: var(--primary);
+      border-color: var(--primary-border);
+    }
+
+    .nfse-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      background: var(--primary-soft);
+      border: 1px solid var(--primary-border);
+      margin-bottom: 14px;
+    }
+
+    .nfse-banner-text {
+      font-size: 13px;
+      color: var(--text-secondary);
+      flex: 1;
+      min-width: 220px;
+    }
+
+    .servico-box {
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+
+    .servico-text {
+      font-size: 13.5px;
+      color: var(--text-secondary);
+      white-space: pre-wrap;
+      margin-top: 4px;
+    }
+
+    /* Tabela de Itens */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+    }
+
+    .items-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    .items-table thead th {
+      background: var(--bg-subtle);
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    .items-table tbody td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
+      vertical-align: top;
+    }
+
+    .items-table tbody tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .items-table tbody tr:nth-child(even) {
+      background: color-mix(in srgb, var(--bg-subtle) 50%, transparent);
+    }
+
+    .items-table tbody tr:hover {
+      background: var(--surface-hover);
+    }
+
+    .items-table th.num,
+    .items-table td.num {
+      text-align: right;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ==========================================================================
+       ABA 2: CONSULTAR POR CHAVE (50 DÍGITOS)
+       ========================================================================== */
+    .chave-section {
+      max-width: 680px;
+      margin: 0 auto;
+    }
+
+    .chave-section h2 {
+      font-size: 19px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 8px;
+    }
+
+    .chave-section .desc {
+      font-size: 14px;
+      color: var(--text-secondary);
+      margin-bottom: 20px;
+      line-height: 1.6;
+    }
+
+    .chave-input {
+      width: 100%;
+      padding: 15px 16px;
+      border-radius: var(--radius-md);
+      border: 1.5px solid var(--border-strong);
+      background: var(--bg-subtle);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 15.5px;
+      letter-spacing: 0.04em;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .chave-input:focus {
+      border-color: var(--primary);
+    }
+
+    .chave-input.valid {
+      border-color: var(--emerald);
+    }
+
+    .chave-input.invalid {
+      border-color: var(--danger);
+    }
+
+    .progress-bar-bg {
+      width: 100%;
+      height: 6px;
+      border-radius: var(--radius-pill);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      margin-top: 12px;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--primary);
+      transition: width 0.15s ease, background-color 0.2s ease;
+    }
+
+    .progress-bar-fill.valid {
+      background: var(--emerald);
+    }
+
+    .progress-bar-fill.invalid {
+      background: var(--danger);
+    }
+
+    .chave-status {
+      margin-top: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .chave-status.valid {
+      color: var(--emerald);
+    }
+
+    .chave-status.invalid {
+      color: var(--danger);
+    }
+
+    .chave-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    /* ==========================================================================
+       PRÉ-VISUALIZAÇÃO DANFE / DANFSe (#danfe)
+       ========================================================================== */
+    .danfe-wrapper {
+      display: none;
+      margin-top: 28px;
+      padding-top: 24px;
+      border-top: 1px solid var(--border);
+    }
+
+    .danfe-wrapper.visivel {
+      display: block;
+    }
+
+    .danfe-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    .danfe-controls-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .danfe-controls-btns {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .danfe-scroll {
+      overflow-x: auto;
+      padding-bottom: 6px;
+    }
+
+    .danfe-doc {
+      min-width: 720px;
+      background: #ffffff;
+      color: #111111;
+      border: 1.5px solid #111111;
+      padding: 14px;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      font-size: 12px;
+      line-height: 1.4;
+      margin-bottom: 18px;
+    }
+
+    .danfe-doc .topo {
+      display: grid;
+      grid-template-columns: 1.3fr 0.7fr 1.2fr;
+      border: 1px solid #111111;
+    }
+
+    .danfe-doc .topo > div {
+      padding: 10px;
+      border-right: 1px solid #111111;
+    }
+
+    .danfe-doc .topo > div:last-child {
+      border-right: 0;
+    }
+
+    .danfe-doc h3 {
+      font-size: 15px;
+      margin-bottom: 4px;
+      color: #111111;
+    }
+
+    .danfe-doc .rot {
+      font-size: 9.5px;
+      text-transform: uppercase;
+      color: #444444;
+      letter-spacing: 0.04em;
+    }
+
+    .danfe-doc .caixa {
+      border: 1px solid #111111;
+      border-top: 0;
+      padding: 8px 10px;
+    }
+
+    .danfe-doc table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11px;
+      color: #111111;
+    }
+
+    .danfe-doc th,
+    .danfe-doc td {
+      border-bottom: 1px solid #999999;
+      padding: 5px 6px;
+      text-align: left;
+      color: #111111;
+    }
+
+    .danfe-doc th.num,
+    .danfe-doc td.num {
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .danfe-doc .chave {
+      font-family: monospace;
+      font-size: 12.5px;
+      letter-spacing: 1px;
+      word-break: break-all;
+    }
+
+    .danfe-doc svg {
+      width: 100%;
+      height: 52px;
+    }
+
+    /* ==========================================================================
+       4. FAIXA DE DIFERENCIAIS (3 COLUNAS)
+       ========================================================================== */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+      margin: 36px 0 44px;
+    }
+
+    .feature-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: var(--shadow-xs);
+    }
+
+    .feature-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: var(--radius-sm);
+      background: var(--primary-soft);
+      border: 1px solid var(--primary-border);
+      color: var(--primary);
+      display: grid;
+      place-items: center;
+      margin-bottom: 12px;
+    }
+
+    .feature-card h3 {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 6px;
+    }
+
+    .feature-card p {
+      font-size: 13.5px;
+      color: var(--text-secondary);
+      line-height: 1.55;
+    }
+
+    /* ==========================================================================
+       5. RODAPÉ MINIMALISTA
+       ========================================================================== */
+    .site-footer {
+      margin-top: auto;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      padding: 22px 0;
+    }
+
+    .footer-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .footer-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .footer-left a {
+      color: var(--primary);
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .footer-left a:hover {
+      text-decoration: underline;
+    }
+
+    .footer-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .footer-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 32px;
+      padding: 0 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      font-size: 12.5px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .footer-btn:hover {
+      background: var(--surface-hover);
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+
+    /* ==========================================================================
+       TOAST NOTIFICATIONS
+       ========================================================================== */
+    .toast-container {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .toast {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 16px;
+      border-radius: var(--radius-md);
+      background: var(--text);
+      color: var(--bg);
+      font-size: 13.5px;
+      font-weight: 600;
+      box-shadow: var(--shadow-md);
+      max-width: 360px;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .toast-icon {
+      flex-shrink: 0;
+      color: var(--emerald);
+    }
+
+    .toast.error .toast-icon {
+      color: var(--danger);
+    }
+
+    /* ==========================================================================
+       RESPONSIVIDADE
+       ========================================================================== */
+    @media (max-width: 768px) {
+      .kpi-grid,
+      .features-grid,
+      .parties-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .card-body {
+        padding: 20px 18px 24px;
+      }
+
+      .btn-danger-ghost {
+        margin-left: 0;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .hero {
+        padding: 28px 0 20px;
+      }
+
+      .segmented-control {
+        width: 100%;
+      }
+
+      .seg-btn {
+        flex: 1;
+        padding: 9px 10px;
+        font-size: 12.5px;
+      }
+
+      .actions-buttons .btn {
+        flex: 1 1 100%;
+      }
+
+      .header-link span {
+        display: none;
+      }
+
+      .toast-container {
+        left: 16px;
+        right: 16px;
+        bottom: 16px;
+      }
+
+      .toast {
+        max-width: none;
+      }
+    }
+
+    /* ==========================================================================
+       @media print — IMPRESSÃO IMPECÁVEL
+       ========================================================================== */
+    @media print {
+      body {
+        background: #ffffff;
+        color: #111111;
+      }
+
+      .site-header,
+      .hero,
+      .card-tabs-header,
+      .dropzone,
+      .actions-toolbar,
+      .kpi-grid,
+      .features-grid,
+      .site-footer,
+      .toast-container,
+      .btn-remove-nota,
+      .btn-copy-sm,
+      .nfse-banner,
+      .danfe-controls {
+        display: none;
+      }
+
+      .container {
+        max-width: none;
+        padding: 0;
+      }
+
+      .main-card {
+        border: 0;
+        box-shadow: none;
+        background: #ffffff;
+      }
+
+      .card-body {
+        padding: 0;
+      }
+
+      .nota-card {
+        border: 1px solid #cccccc;
+        box-shadow: none;
+        background: #ffffff;
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+
+      .nota-valor,
+      .nota-heading,
+      .info-value,
+      .chave-val,
+      .badge-tipo {
+        color: #111111;
+        background: transparent;
+        border-color: #cccccc;
+      }
+
+      .items-table thead th {
+        background: #f3f4f6;
+        color: #111111;
+      }
+
+      .items-table tbody td {
+        color: #111111;
+        border-bottom: 1px solid #dddddd;
+      }
+
+      /* Modo exclusivo para impressão do DANFE / DANFSe */
+      body.imprimindo-danfe #notas,
+      body.imprimindo-danfe #painelChave {
+        display: none;
+      }
+
+      body.imprimindo-danfe #danfeWrapper {
+        display: block;
+        margin-top: 0;
+        padding-top: 0;
+        border-top: 0;
+      }
+
+      body.imprimindo-danfe .danfe-scroll {
+        overflow: visible;
+      }
+
+      body.imprimindo-danfe .danfe-doc {
+        min-width: 0;
+        break-after: page;
+        page-break-after: always;
+      }
+
+      body.imprimindo-danfe .danfe-doc:last-child {
+        break-after: auto;
+        page-break-after: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 1. HEADER -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="#topo" class="brand" id="topo">
+        <span class="brand-logo" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="16" y1="13" x2="8" y2="13"></line>
+            <line x1="16" y1="17" x2="8" y2="17"></line>
+          </svg>
+        </span>
+        <span class="brand-name">XML Fiscal</span>
+        <span class="brand-badge">100% Local</span>
+      </a>
+
+      <div class="header-actions">
+        <button id="btnTema" class="icon-btn" type="button" title="Alternar modo claro/escuro" aria-label="Alternar modo claro/escuro">
+          <!-- Ícone Lua (exibido no modo claro) -->
+          <svg id="iconMoon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+          <!-- Ícone Sol (exibido no modo escuro) -->
+          <svg id="iconSun" class="hidden" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="5"></circle>
+            <line x1="12" y1="1" x2="12" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="23"></line>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+            <line x1="1" y1="12" x2="3" y2="12"></line>
+            <line x1="21" y1="12" x2="23" y2="12"></line>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+          </svg>
+        </button>
+
+        <a href="https://klingersa.com.br/" target="_blank" rel="noopener" class="header-link">
+          <span>Outros projetos</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+            <polyline points="15 3 21 3 21 9"></polyline>
+            <line x1="10" y1="14" x2="21" y2="3"></line>
+          </svg>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- 2. HERO COMPACTO -->
+    <section class="hero">
+      <div class="privacy-pill">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+          <polyline points="9 12 11 14 15 10"></polyline>
+        </svg>
+        <span>Privacidade total · Nenhum arquivo sai do seu dispositivo</span>
+      </div>
+      <h1>Converta XML de NF-e e NFS-e em Excel e PDF</h1>
+      <p class="hero-sub">
+        Gere planilhas .xlsx reais, DANFE com código de barras e DANFSe com QR Code direto no navegador. Grátis, sem cadastro e sem limite.
+      </p>
+    </section>
+
+    <!-- 3. CARD PRINCIPAL DA FERRAMENTA -->
+    <section class="main-card" aria-label="Ferramenta de conversão de XML">
+      <div class="card-tabs-header">
+        <div class="segmented-control" role="tablist" aria-label="Modo de operação">
+          <button id="abaXml" class="seg-btn active" type="button" role="tab" aria-selected="true" aria-controls="painelXml">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+            </svg>
+            Converter XML (NF-e / NFS-e)
+          </button>
+          <button id="abaChave" class="seg-btn" type="button" role="tab" aria-selected="false" aria-controls="painelChave">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path>
+            </svg>
+            Consultar por Chave (50 dígitos)
+          </button>
+        </div>
+      </div>
+
+      <div class="card-body">
+        <!-- ABA 1: CONVERTER XML -->
+        <div id="painelXml" role="tabpanel" aria-labelledby="abaXml">
+          <div class="dropzone" id="solta" tabindex="0" role="button" aria-label="Arraste os arquivos XML aqui ou clique para selecionar">
+            <div class="dropzone-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="17 8 12 3 7 8"></polyline>
+                <line x1="12" y1="3" x2="12" y2="15"></line>
+              </svg>
+            </div>
+            <div class="dropzone-title">Arraste os arquivos XML aqui ou clique para selecionar</div>
+            <div class="dropzone-sub">Suporta múltiplos arquivos NF-e e NFS-e simultaneamente (.xml)</div>
+            <div class="sample-row">
+              <button type="button" id="btnExemplo" class="btn-sample">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                </svg>
+                Testar com XML de exemplo
+              </button>
+            </div>
+          </div>
+          <input type="file" id="seletor" multiple accept=".xml,text/xml,application/xml" style="display:none">
+
+          <!-- BARRA DE AÇÕES -->
+          <div class="actions-toolbar">
+            <div class="actions-buttons">
+              <button class="btn btn-emerald" id="btnExcel" disabled type="button" onclick="baixarExcel()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                  <line x1="3" y1="9" x2="21" y2="9"></line>
+                  <line x1="3" y1="15" x2="21" y2="15"></line>
+                  <line x1="9" y1="9" x2="9" y2="21"></line>
+                </svg>
+                Baixar Excel (.xlsx)
+              </button>
+              <button class="btn btn-outline" id="btnDanfe" disabled type="button" onclick="gerarDanfe()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="6 9 6 2 18 2 18 9"></polyline>
+                  <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                  <rect x="6" y="14" width="12" height="8"></rect>
+                </svg>
+                Gerar DANFE / DANFSe (PDF)
+              </button>
+              <button class="btn btn-outline" id="btnPdf" disabled type="button" onclick="window.print()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                  <polyline points="14 2 14 8 20 8"></polyline>
+                  <line x1="16" y1="13" x2="8" y2="13"></line>
+                  <line x1="16" y1="17" x2="8" y2="17"></line>
+                </svg>
+                PDF Resumo
+              </button>
+              <button class="btn btn-danger-ghost" id="btnLimpar" disabled type="button" onclick="limpar()">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="3 6 5 6 21 6"></polyline>
+                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                </svg>
+                Limpar tudo
+              </button>
+            </div>
+
+            <div class="status-line" id="statusWrap">
+              <span class="status-dot" aria-hidden="true"></span>
+              <span id="status">Nenhum arquivo XML carregado.</span>
+            </div>
+          </div>
+
+          <!-- PAINEL DE KPIs -->
+          <div id="kpiGrid" class="kpi-grid hidden" aria-label="Resumo das notas carregadas">
+            <div class="kpi-card">
+              <div class="kpi-label">Notas carregadas</div>
+              <div class="kpi-value tabular" id="kpiQtd">0</div>
+              <div class="kpi-sub" id="kpiSplit">0 NF-e · 0 NFS-e</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Valor total somado</div>
+              <div class="kpi-value money tabular" id="kpiTotal">R$ 0,00</div>
+              <div class="kpi-sub">Soma dos valores líquidos</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Itens / Serviços</div>
+              <div class="kpi-value tabular" id="kpiItens">0</div>
+              <div class="kpi-sub">Linhas prontas para Excel</div>
+            </div>
+          </div>
+
+          <!-- LISTA DE NOTAS -->
+          <div id="notas" class="notas-list"></div>
+
+          <!-- PRÉ-VISUALIZAÇÃO DANFE / DANFSe -->
+          <div id="danfeWrapper" class="danfe-wrapper">
+            <div class="danfe-controls">
+              <div class="danfe-controls-title">Pré-visualização DANFE / DANFSe</div>
+              <div class="danfe-controls-btns">
+                <button type="button" class="btn btn-primary" onclick="imprimirDanfe()">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="6 9 6 2 18 2 18 9"></polyline>
+                    <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                    <rect x="6" y="14" width="12" height="8"></rect>
+                  </svg>
+                  Imprimir / Salvar PDF novamente
+                </button>
+                <button type="button" class="btn btn-outline" onclick="fecharDanfe()">Fechar visualização</button>
+              </div>
+            </div>
+            <div class="danfe-scroll">
+              <div id="danfe"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ABA 2: CONSULTAR POR CHAVE (50 DÍGITOS) -->
+        <div id="painelChave" class="chave-section hidden" role="tabpanel" aria-labelledby="abaChave">
+          <h2>Consultar NFS-e pela chave de acesso</h2>
+          <p class="desc">
+            Tem apenas a chave de acesso de 50 dígitos da NFS-e Nacional? Validamos o dígito verificador, copiamos automaticamente e abrimos a Consulta Pública oficial para você baixar a DANFSe sem certificado.
+          </p>
+
+          <input id="chaveManual" class="chave-input" inputmode="numeric" autocomplete="off" placeholder="0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 00">
+
+          <div class="progress-bar-bg" aria-hidden="true">
+            <div id="chaveProgresso" class="progress-bar-fill"></div>
+          </div>
+
+          <p id="chaveConta" class="chave-status">0 de 50 dígitos</p>
+
+          <div class="chave-actions">
+            <button id="btnChaveManual" class="btn btn-primary" disabled type="button">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+              </svg>
+              Copiar chave e abrir consulta oficial
+            </button>
+            <a href="https://www.nfse.gov.br/consultapublica" target="_blank" rel="noopener" class="btn btn-outline">
+              Abrir portal da NFS-e
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                <polyline points="15 3 21 3 21 9"></polyline>
+                <line x1="10" y1="14" x2="21" y2="3"></line>
+              </svg>
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. FAIXA DE DIFERENCIAIS -->
+    <section class="features-grid" aria-label="Diferenciais da ferramenta">
+      <div class="feature-card">
+        <div class="feature-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+          </svg>
+        </div>
+        <h3>Processamento 100% local</h3>
+        <p>Seus XMLs são lidos exclusivamente no seu navegador e nunca são enviados a servidores externos.</p>
+      </div>
+
+      <div class="feature-card">
+        <div class="feature-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+            <line x1="3" y1="9" x2="21" y2="9"></line>
+            <line x1="9" y1="21" x2="9" y2="9"></line>
+          </svg>
+        </div>
+        <h3>Excel (.xlsx) de verdade</h3>
+        <p>Planilha nativa pronta para abrir no Microsoft Excel, LibreOffice Calc ou Google Sheets.</p>
+      </div>
+
+      <div class="feature-card">
+        <div class="feature-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="6 9 6 2 18 2 18 9"></polyline>
+            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+            <rect x="6" y="14" width="12" height="8"></rect>
+          </svg>
+        </div>
+        <h3>DANFE e DANFSe prontos</h3>
+        <p>Gera código de barras CODE128C e QR Code oficial prontos para impressão ou salvamento em PDF.</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- 5. RODAPÉ MINIMALISTA -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-left">
+        <span>Desenvolvido por Klinger</span>
+        <span>·</span>
+        <a href="https://klingersa.com.br/" target="_blank" rel="noopener">klingersa.com.br</a>
+      </div>
+
+      <div class="footer-right">
+        <button type="button" id="btnFavoritar" class="footer-btn">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+          </svg>
+          Favoritar (Ctrl+D / Cmd+D)
+        </button>
+        <button type="button" id="btnCopiarLink" class="footer-btn">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+          </svg>
+          Copiar link
+        </button>
+        <a id="shareWa" class="footer-btn" target="_blank" rel="noopener">WhatsApp</a>
+        <a id="shareX" class="footer-btn" target="_blank" rel="noopener">X</a>
+        <a id="shareFb" class="footer-btn" target="_blank" rel="noopener">Facebook</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- CONTAINER DE TOASTS -->
+  <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <script>
+    /* ==========================================================================
+       ESTADO GLOBAL & UTILITÁRIOS
+       ========================================================================== */
+    let notas = [];
+    const $ = id => document.getElementById(id);
+
+    const txt = (el, tag) => {
+      const n = el.getElementsByTagName(tag)[0];
+      return n ? n.textContent.trim() : "";
+    };
+
+    const dinheiro = v => {
+      const n = parseFloat(String(v).replace(",", "."));
+      return isNaN(n) ? "" : n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    };
+
+    const numero = v => {
+      const n = parseFloat(String(v).replace(",", "."));
+      return isNaN(n) ? "" : n;
+    };
+
+    const dataBR = v => {
+      if (!v) return "";
+      const d = new Date(v);
+      return isNaN(d) ? v : d.toLocaleString("pt-BR");
+    };
+
+    const fmtDoc = v => {
+      const d = String(v || "").replace(/\D/g, "");
+      if (d.length === 14) return d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, "$1.$2.$3/$4-$5");
+      if (d.length === 11) return d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4");
+      return v || "—";
+    };
+
+    const fmtData = v => {
+      if (!v) return "—";
+      const m = String(v).match(/(\d{4})-(\d{2})-(\d{2})/);
+      return m ? m[3] + "/" + m[2] + "/" + m[1] : v;
+    };
+
+    const fmtCodServ = v => {
+      const d = String(v || "").replace(/\D/g, "");
+      return d.length === 6 ? d.slice(0, 2) + "." + d.slice(2, 4) + "." + d.slice(4) : (v || "—");
+    };
+
+    const escHtml = s => String(s == null ? "" : s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+
+    /* Sistema de Toast Notifications */
+    function showToast(mensagem, isError = false) {
+      const container = $("toastContainer");
+      const toast = document.createElement("div");
+      toast.className = "toast" + (isError ? " error" : "");
+      const iconSvg = isError
+        ? '<svg class="toast-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>'
+        : '<svg class="toast-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>';
+      toast.innerHTML = iconSvg + "<span>" + escHtml(mensagem) + "</span>";
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => toast.classList.add("show"));
+      setTimeout(() => {
+        toast.classList.remove("show");
+        setTimeout(() => toast.remove(), 220);
+      }, 3200);
+    }
+
+    /* Cópia segura para área de transferência (compatível com iframes) */
+    async function copiarTexto(texto) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        try {
+          await navigator.clipboard.writeText(texto);
+          return true;
+        } catch (e) {}
+      }
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = texto;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function setStatus(mensagem, tipo = "") {
+      const wrap = $("statusWrap");
+      wrap.classList.remove("ok", "err");
+      if (tipo) wrap.classList.add(tipo);
+      $("status").textContent = mensagem;
+    }
+
+    /* ==========================================================================
+       MODO CLARO / ESCURO (LOCALSTORAGE)
+       ========================================================================== */
+    (function () {
+      const html = document.documentElement;
+      const btn = $("btnTema");
+      const iconMoon = $("iconMoon");
+      const iconSun = $("iconSun");
+
+      function aplicarTema(dark) {
+        html.setAttribute("data-theme", dark ? "dark" : "light");
+        iconMoon.classList.toggle("hidden", dark);
+        iconSun.classList.toggle("hidden", !dark);
+        try { localStorage.setItem("xml-fiscal-theme", dark ? "dark" : "light"); } catch (e) {}
+      }
+
+      let salvo = "light";
+      try { salvo = localStorage.getItem("xml-fiscal-theme") || "light"; } catch (e) {}
+      aplicarTema(salvo === "dark");
+
+      btn.addEventListener("click", () => {
+        aplicarTema(html.getAttribute("data-theme") !== "dark");
+      });
+    })();
+
+    /* ==========================================================================
+       PARSER COMPLETO DE XML (NF-e & NFS-e NACIONAL / ABRASF)
+       ========================================================================== */
+    function lerNota(xml, nomeArquivo) {
+      const doc = new DOMParser().parseFromString(xml, "text/xml");
+      if (doc.getElementsByTagName("parsererror").length) throw new Error("XML inválido");
+
+      const inf = doc.getElementsByTagName("infNFe")[0] || doc.getElementsByTagName("InfNfse")[0] || doc;
+      const emit = inf.getElementsByTagName("emit")[0] || inf.getElementsByTagName("PrestadorServico")[0] || inf;
+      const dest = inf.getElementsByTagName("dest")[0] || inf.getElementsByTagName("TomadorServico")[0] || inf;
+      const ide = inf.getElementsByTagName("ide")[0] || inf;
+      const total = inf.getElementsByTagName("ICMSTot")[0] || inf.getElementsByTagName("ValoresNfse")[0] || inf;
+      const chave = (inf.getAttribute && inf.getAttribute("Id") || "").replace(/^NFe/, "") || txt(inf, "chNFe");
+
+      const itens = [...inf.getElementsByTagName("det")].map(det => {
+        const prod = det.getElementsByTagName("prod")[0] || det;
+        return {
+          codigo: txt(prod, "cProd"),
+          descricao: txt(prod, "xProd"),
+          ncm: txt(prod, "NCM"),
+          cfop: txt(prod, "CFOP"),
+          qtd: numero(txt(prod, "qCom")),
+          unidade: txt(prod, "uCom"),
+          unitario: numero(txt(prod, "vUnCom")),
+          total: numero(txt(prod, "vProd"))
+        };
+      });
+
+      const servico = txt(inf, "Discriminacao") || txt(inf, "xDescServ");
+
+      let chaveForcada = "";
+      const m50 = xml.match(/\d{50}/);
+      if (m50) chaveForcada = m50[0];
+
+      const ehNfse = !!(
+        doc.getElementsByTagName("infNFSe")[0] ||
+        doc.getElementsByTagName("InfNfse")[0] ||
+        doc.getElementsByTagName("NFSe")[0] ||
+        doc.getElementsByTagName("DPS")[0] ||
+        doc.getElementsByTagName("cTribNac")[0] ||
+        doc.getElementsByTagName("xDescServ")[0]
+      );
+
+      const emitN = inf.getElementsByTagName("emit")[0] || inf.getElementsByTagName("prest")[0] || emit;
+      const tomaN = inf.getElementsByTagName("toma")[0] || dest;
+
+      const ender = el => {
+        const e = el.getElementsByTagName("enderNac")[0] || el.getElementsByTagName("end")[0] || el.getElementsByTagName("Endereco")[0] || el;
+        return [txt(e, "xLgr"), txt(e, "nro"), txt(e, "xBairro"), txt(e, "xMun") || txt(e, "Municipio"), txt(e, "UF"), txt(e, "CEP")].filter(Boolean).join(", ");
+      };
+
+      const enderEmitEl = emit.getElementsByTagName("enderEmit")[0] || emit;
+      const enderDestEl = dest.getElementsByTagName("enderDest")[0] || dest;
+
+      return {
+        arquivo: nomeArquivo,
+        numero: txt(ide, "nNF") || txt(inf, "nNFSe") || txt(inf, "Numero"),
+        serie: txt(ide, "serie"),
+        data: txt(ide, "dhEmi") || txt(ide, "dEmi") || txt(inf, "dhEmi") || txt(inf, "DataEmissao"),
+        chave,
+        emitente: txt(emit, "xNome") || txt(emit, "RazaoSocial"),
+        cnpjEmitente: txt(emit, "CNPJ") || txt(emit, "Cpf"),
+        destinatario: txt(dest, "xNome") || txt(dest, "RazaoSocial"),
+        cnpjDestinatario: txt(dest, "CNPJ") || txt(dest, "Cpf"),
+        valor: numero(txt(total, "vNF") || txt(inf, "vLiq") || txt(total, "ValorLiquidoNfse") || txt(inf, "ValorServicos")),
+        servico,
+        itens,
+        protocolo: txt(doc, "nProt"),
+        natureza: txt(ide, "natOp"),
+        enderecoEmitente: [txt(enderEmitEl, "xLgr"), txt(enderEmitEl, "nro"), txt(enderEmitEl, "xBairro"), txt(enderEmitEl, "xMun"), txt(enderEmitEl, "UF"), txt(enderEmitEl, "CEP")].filter(Boolean).join(", "),
+        enderecoDestinatario: [txt(enderDestEl, "xLgr"), txt(enderDestEl, "nro"), txt(enderDestEl, "xBairro"), txt(enderDestEl, "xMun"), txt(enderDestEl, "UF"), txt(enderDestEl, "CEP")].filter(Boolean).join(", "),
+        ieEmitente: txt(emit, "IE"),
+        baseIcms: numero(txt(total, "vBC")),
+        valorIcms: numero(txt(total, "vICMS")),
+        valorProdutos: numero(txt(total, "vProd")),
+        valorFrete: numero(txt(total, "vFrete")),
+        valorDesconto: numero(txt(total, "vDesc")),
+        ehNfse,
+        competencia: txt(inf, "dCompet") || txt(inf, "Competencia"),
+        municipioEmissao: txt(inf, "cLocEmi"),
+        prestador: txt(emitN, "xNome") || txt(emit, "RazaoSocial"),
+        cnpjPrestador: txt(emitN, "CNPJ") || txt(emitN, "CPF") || txt(emit, "Cnpj"),
+        enderecoPrestador: ender(emitN),
+        inscricaoPrestador: txt(emitN, "IM") || txt(emit, "InscricaoMunicipal"),
+        tomador: txt(tomaN, "xNome") || txt(dest, "RazaoSocial"),
+        cnpjTomador: txt(tomaN, "CNPJ") || txt(tomaN, "CPF") || txt(dest, "Cnpj"),
+        enderecoTomador: ender(tomaN),
+        codigoServico: txt(inf, "cTribNac") || txt(inf, "ItemListaServico"),
+        localPrestacao: txt(inf, "cLocPrestacao") || txt(inf, "MunicipioPrestacao"),
+        valorServico: numero(txt(inf, "vServ") || txt(inf, "ValorServicos")),
+        baseIss: numero(txt(inf, "vBC") || txt(inf, "BaseCalculo")),
+        aliquotaIss: txt(inf, "pAliq") || txt(inf, "Aliquota"),
+        valorIss: numero(txt(inf, "vISSQN") || txt(inf, "ValorIss")),
+        valorLiquido: numero(txt(inf, "vLiq") || txt(inf, "ValorLiquidoNfse")),
+        chaveNfse: chaveForcada || txt(inf, "chNFSe") || txt(doc, "chNFSe") || ((inf.getAttribute && inf.getAttribute("Id") || "").replace(/^NFS/, "")),
+        nDPS: txt(inf, "nDPS"),
+        serieDPS: txt(inf, "serie"),
+        emitenteTipo: txt(inf, "tpEmit"),
+        situacao: txt(inf, "cStat"),
+        finalidade: txt(inf, "finNFSe"),
+        ambienteGerador: txt(inf, "ambGer"),
+        tipoAmbiente: txt(inf, "tpAmb"),
+        municipioNome: txt(inf, "xLocEmi") || txt(inf, "xLocIncid"),
+        municipioIncidencia: txt(inf, "xLocIncid"),
+        telefonePrestador: txt(emitN, "fone"),
+        emailPrestador: txt(emitN, "email"),
+        simplesNacional: txt(inf, "opSimpNac"),
+        regimeSN: txt(inf, "regApTribSN"),
+        codigoNBS: txt(inf, "cNBS"),
+        tribISSQN: txt(inf, "tribISSQN"),
+        retencaoISSQN: txt(inf, "tpRetISSQN"),
+        valorIRRF: numero(txt(inf, "vRetIRRF")),
+        valorINSS: numero(txt(inf, "vRetCP")),
+        valorPIS: numero(txt(inf, "vPis")),
+        valorCOFINS: numero(txt(inf, "vCofins")),
+        infoComplementar: txt(inf, "xInfComp")
+      };
+    }
+
+    /* ==========================================================================
+       UPLOAD, EXEMPLO REALISTA & RENDERIZAÇÃO
+       ========================================================================== */
+    async function adicionar(files) {
+      if (!files || !files.length) return;
+      let ok = 0;
+      const erros = [];
+      for (const f of files) {
+        try {
+          notas.push(lerNota(await f.text(), f.name));
+          ok++;
+        } catch (e) {
+          erros.push(f.name);
+        }
+      }
+      render();
+      if (ok) {
+        const msg = ok + " nota(s) carregada(s)." + (erros.length ? " Arquivos inválidos: " + erros.join(", ") : "");
+        setStatus(msg, "ok");
+        showToast(ok + " nota(s) processada(s) com sucesso");
+      } else {
+        setStatus("Não foi possível ler os arquivos selecionados. Verifique se são XMLs válidos de NF-e ou NFS-e.", "err");
+        showToast("Nenhum XML válido encontrado", true);
+      }
+      $("seletor").value = "";
+    }
+
+    function carregarExemplo() {
+      const xmlExemplo = `<?xml version="1.0" encoding="UTF-8"?>
+<nfeProc xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00">
+  <NFe>
+    <infNFe Id="NFe35261212345678000195550010000148921000148927" versao="4.00">
+      <ide>
+        <natOp>VENDA DE MERCADORIA ADQUIRIDA DE TERCEIROS</natOp>
+        <serie>1</serie>
+        <nNF>14892</nNF>
+        <dhEmi>2026-12-10T14:32:10-03:00</dhEmi>
+      </ide>
+      <emit>
+        <CNPJ>12345678000195</CNPJ>
+        <xNome>HORIZONTE TECNOLOGIA E SUPRIMENTOS LTDA</xNome>
+        <enderEmit>
+          <xLgr>Av. Paulista</xLgr>
+          <nro>1578</nro>
+          <xBairro>Bela Vista</xBairro>
+          <xMun>Sao Paulo</xMun>
+          <UF>SP</UF>
+          <CEP>01310200</CEP>
+        </enderEmit>
+        <IE>114892034112</IE>
+      </emit>
+      <dest>
+        <CNPJ>98765432000110</CNPJ>
+        <xNome>ESCRITORIO CONTABIL ALVORADA S/S</xNome>
+        <enderDest>
+          <xLgr>Rua Coronel Jose Soares Marcondes</xLgr>
+          <nro>840</nro>
+          <xBairro>Centro</xBairro>
+          <xMun>Presidente Prudente</xMun>
+          <UF>SP</UF>
+          <CEP>19010080</CEP>
+        </enderDest>
+      </dest>
+      <det nItem="1">
+        <prod>
+          <cProd>MON-274K</cProd>
+          <xProd>Monitor Profissional 27 Polegadas 4K IPS USB-C</xProd>
+          <NCM>85285220</NCM>
+          <CFOP>5102</CFOP>
+          <uCom>UN</uCom>
+          <qCom>2</qCom>
+          <vUnCom>2190.00</vUnCom>
+          <vProd>4380.00</vProd>
+        </prod>
+      </det>
+      <det nItem="2">
+        <prod>
+          <cProd>DOC-TB4</cProd>
+          <xProd>Dock Station Thunderbolt 4 12-em-1 Aluminio</xProd>
+          <NCM>84718000</NCM>
+          <CFOP>5102</CFOP>
+          <uCom>UN</uCom>
+          <qCom>2</qCom>
+          <vUnCom>645.00</vUnCom>
+          <vProd>1290.00</vProd>
+        </prod>
+      </det>
+      <total>
+        <ICMSTot>
+          <vBC>5670.00</vBC>
+          <vICMS>1020.60</vICMS>
+          <vProd>5670.00</vProd>
+          <vFrete>0.00</vFrete>
+          <vDesc>120.00</vDesc>
+          <vNF>5550.00</vNF>
+        </ICMSTot>
+      </total>
+    </infNFe>
+  </NFe>
+  <protNFe versao="4.00">
+    <infProt>
+      <nProt>135260987654321</nProt>
+    </infProt>
+  </protNFe>
+</nfeProc>`;
+      try {
+        notas.push(lerNota(xmlExemplo, "nfe-exemplo-14892.xml"));
+        render();
+        setStatus("XML de exemplo carregado com sucesso. Experimente baixar o Excel ou gerar o DANFE.", "ok");
+        showToast("NF-e de exemplo carregada");
+      } catch (e) {
+        showToast("Erro ao carregar exemplo", true);
+      }
+    }
+
+    function removerNota(idx) {
+      notas.splice(idx, 1);
+      if (notas.length === 0) {
+        fecharDanfe();
+        setStatus("Nenhum arquivo XML carregado.");
+      } else {
+        setStatus(notas.length + " nota(s) carregada(s).", "ok");
+      }
+      render();
+      showToast("Nota removida da lista");
+    }
+
+    async function copiarChaveCard(chave) {
+      const ok = await copiarTexto(chave);
+      if (ok) showToast("Chave copiada para a área de transferência");
+      else showToast("Não foi possível copiar a chave", true);
+    }
+
+    function render() {
+      const tem = notas.length > 0;
+      $("btnExcel").disabled = $("btnPdf").disabled = $("btnDanfe").disabled = $("btnLimpar").disabled = !tem;
+
+      const kpiGrid = $("kpiGrid");
+      if (tem) {
+        kpiGrid.classList.remove("hidden");
+        const qtdNfe = notas.filter(n => !n.ehNfse).length;
+        const qtdNfse = notas.filter(n => n.ehNfse).length;
+        const somaTotal = notas.reduce((acc, n) => acc + (typeof n.valor === "number" ? n.valor : 0), 0);
+        const totalItens = notas.reduce((acc, n) => acc + (n.itens.length ? n.itens.length : (n.servico ? 1 : 0)), 0);
+
+        $("kpiQtd").textContent = notas.length;
+        $("kpiSplit").textContent = qtdNfe + " NF-e · " + qtdNfse + " NFS-e";
+        $("kpiTotal").textContent = dinheiro(somaTotal) || "R$ 0,00";
+        $("kpiItens").textContent = totalItens;
+      } else {
+        kpiGrid.classList.add("hidden");
+      }
+
+      $("notas").innerHTML = notas.map((n, idx) => {
+        const chaveExibida = n.ehNfse ? (n.chaveNfse || n.chave) : n.chave;
+        const chaveLimpa = String(chaveExibida || "").replace(/\D/g, "");
+        return `
+          <article class="nota-card">
+            <div class="nota-top">
+              <div class="nota-title-group">
+                <div class="nota-title-line">
+                  <span class="badge-tipo ${n.ehNfse ? "badge-nfse" : "badge-nfe"}">${n.ehNfse ? "NFS-e" : "NF-e"}</span>
+                  <h2 class="nota-heading">Nota nº ${escHtml(n.numero || "s/n")}${n.serie ? " · Série " + escHtml(n.serie) : ""}</h2>
+                </div>
+                <div class="nota-date tabular">
+                  Emissão: ${escHtml(dataBR(n.data) || "—")} · ${escHtml(n.arquivo)}
+                </div>
+              </div>
+
+              <div class="nota-right">
+                <div class="nota-valor tabular">${dinheiro(n.valor) || "—"}</div>
+                <button type="button" class="btn-remove-nota" title="Remover esta nota" aria-label="Remover esta nota" onclick="removerNota(${idx})">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="parties-grid">
+              <div class="info-block">
+                <span class="info-label">${n.ehNfse ? "Prestador" : "Emitente"}</span>
+                <span class="info-value">${escHtml(n.emitente || n.prestador || "—")}</span>
+                <span class="info-doc mono">${escHtml(fmtDoc(n.cnpjEmitente || n.cnpjPrestador))}</span>
+              </div>
+
+              <div class="info-block">
+                <span class="info-label">${n.ehNfse ? "Tomador" : "Destinatário"}</span>
+                <span class="info-value">${escHtml(n.destinatario || n.tomador || "—")}</span>
+                <span class="info-doc mono">${escHtml(fmtDoc(n.cnpjDestinatario || n.cnpjTomador))}</span>
+              </div>
+            </div>
+
+            ${chaveExibida ? `
+              <div class="chave-bar">
+                <div class="chave-text-wrap">
+                  <span class="info-label">Chave de acesso</span>
+                  <span class="chave-val mono">${escHtml(chaveExibida)}</span>
+                </div>
+                <button type="button" class="btn-copy-sm" onclick="copiarChaveCard('${escHtml(chaveLimpa || chaveExibida)}')">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                  </svg>
+                  Copiar chave
+                </button>
+              </div>
+            ` : ""}
+
+            ${n.ehNfse && chaveLimpa ? `
+              <div class="nfse-banner">
+                <div class="nfse-banner-text">
+                  A chave de 50 dígitos será copiada automaticamente para você colar na Consulta Pública oficial e baixar a DANFSe sem certificado.
+                </div>
+                <button type="button" class="btn btn-primary" onclick="abrirConsultaOficial('${escHtml(chaveLimpa)}')">
+                  Baixar DANFSe oficial pela chave (sem certificado)
+                </button>
+              </div>
+            ` : ""}
+
+            ${n.servico ? `
+              <div class="servico-box">
+                <span class="info-label">Descrição do serviço</span>
+                <div class="servico-text">${escHtml(n.servico)}</div>
+              </div>
+            ` : ""}
+
+            ${n.itens.length ? `
+              <div class="table-wrap">
+                <table class="items-table">
+                  <thead>
+                    <tr>
+                      <th>Código</th>
+                      <th>Descrição</th>
+                      <th>NCM</th>
+                      <th>CFOP</th>
+                      <th class="num">Qtd / Un</th>
+                      <th class="num">Unitário</th>
+                      <th class="num">Total</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${n.itens.map(i => `
+                      <tr>
+                        <td class="mono">${escHtml(i.codigo)}</td>
+                        <td>${escHtml(i.descricao)}</td>
+                        <td class="mono">${escHtml(i.ncm)}</td>
+                        <td class="mono">${escHtml(i.cfop)}</td>
+                        <td class="num">${escHtml(i.qtd)} ${escHtml(i.unidade)}</td>
+                        <td class="num">${dinheiro(i.unitario)}</td>
+                        <td class="num"><strong>${dinheiro(i.total)}</strong></td>
+                      </tr>
+                    `).join("")}
+                  </tbody>
+                </table>
+              </div>
+            ` : ""}
+          </article>
+        `;
+      }).join("");
+    }
+
+    /* ==========================================================================
+       GERADOR NATIVO DE EXCEL (.xlsx) — 19 COLUNAS EXATAS
+       ========================================================================== */
+    function baixarExcel() {
+      const linhas = [[
+        "Nota", "Série", "Data", "Chave", "Emitente", "CNPJ emitente",
+        "Destinatário", "CNPJ destinatário", "Valor da nota", "Código",
+        "Descrição", "NCM", "CFOP", "Quantidade", "Unidade",
+        "Valor unitário", "Valor do item", "Serviço", "Arquivo"
+      ]];
+
+      for (const n of notas) {
+        const base = [
+          n.numero, n.serie, dataBR(n.data), n.chave,
+          n.emitente, n.cnpjEmitente, n.destinatario, n.cnpjDestinatario, n.valor
+        ];
+        if (n.itens.length) {
+          for (const i of n.itens) {
+            linhas.push([...base, i.codigo, i.descricao, i.ncm, i.cfop, i.qtd, i.unidade, i.unitario, i.total, "", n.arquivo]);
+          }
+        } else {
+          linhas.push([...base, "", "", "", "", "", "", "", "", n.servico, n.arquivo]);
+        }
+      }
+
+      gerarXlsx(linhas, "notas-fiscais.xlsx");
+      setStatus("Planilha baixada: notas-fiscais.xlsx.", "ok");
+      showToast("Planilha notas-fiscais.xlsx baixada");
+    }
+
+    function gerarXlsx(linhas, nomeArquivo) {
+      const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      const colLetra = n => {
+        let s = "";
+        n++;
+        while (n > 0) {
+          const m = (n - 1) % 26;
+          s = String.fromCharCode(65 + m) + s;
+          n = Math.floor((n - 1) / 26);
+        }
+        return s;
+      };
+
+      let sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>';
+      linhas.forEach((linha, i) => {
+        sheet += '<row r="' + (i + 1) + '">';
+        linha.forEach((v, j) => {
+          const ref = colLetra(j) + (i + 1);
+          if (typeof v === "number" && isFinite(v)) {
+            sheet += '<c r="' + ref + '"><v>' + v + "</v></c>";
+          } else {
+            sheet += '<c r="' + ref + '" t="inlineStr"><is><t>' + esc(v == null ? "" : v) + "</t></is></c>";
+          }
+        });
+        sheet += "</row>";
+      });
+      sheet += "</sheetData></worksheet>";
+
+      const arquivos = {
+        "[Content_Types].xml": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
+        "_rels/.rels": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+        "xl/workbook.xml": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Planilha" sheetId="1" r:id="rId1"/></sheets></workbook>',
+        "xl/_rels/workbook.xml.rels": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
+        "xl/worksheets/sheet1.xml": sheet
+      };
+
+      const enc = new TextEncoder();
+      const tabelaCrc = [];
+      for (let n = 0; n < 256; n++) {
+        let c = n;
+        for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+        tabelaCrc[n] = c >>> 0;
+      }
+      const crc32 = bytes => {
+        let c = 0xFFFFFFFF;
+        for (const b of bytes) c = tabelaCrc[(c ^ b) & 0xFF] ^ (c >>> 8);
+        return (c ^ 0xFFFFFFFF) >>> 0;
+      };
+
+      const partes = [], central = [];
+      let offset = 0;
+      for (const [nome, conteudo] of Object.entries(arquivos)) {
+        const nomeB = enc.encode(nome), dados = enc.encode(conteudo), crc = crc32(dados);
+        const local = new DataView(new ArrayBuffer(30));
+        local.setUint32(0, 0x04034b50, true);
+        local.setUint16(4, 20, true);
+        local.setUint16(8, 0, true);
+        local.setUint32(14, crc, true);
+        local.setUint32(18, dados.length, true);
+        local.setUint32(22, dados.length, true);
+        local.setUint16(26, nomeB.length, true);
+        partes.push(new Uint8Array(local.buffer), nomeB, dados);
+
+        const cen = new DataView(new ArrayBuffer(46));
+        cen.setUint32(0, 0x02014b50, true);
+        cen.setUint16(4, 20, true);
+        cen.setUint16(6, 20, true);
+        cen.setUint32(16, crc, true);
+        cen.setUint32(20, dados.length, true);
+        cen.setUint32(24, dados.length, true);
+        cen.setUint16(28, nomeB.length, true);
+        cen.setUint32(42, offset, true);
+        central.push(new Uint8Array(cen.buffer), nomeB);
+        offset += 30 + nomeB.length + dados.length;
+      }
+
+      let tamCentral = 0;
+      central.forEach(p => { tamCentral += p.length; });
+
+      const fim = new DataView(new ArrayBuffer(22));
+      fim.setUint32(0, 0x06054b50, true);
+      const qtd = Object.keys(arquivos).length;
+      fim.setUint16(8, qtd, true);
+      fim.setUint16(10, qtd, true);
+      fim.setUint32(12, tamCentral, true);
+      fim.setUint32(16, offset, true);
+
+      const blob = new Blob([...partes, ...central, new Uint8Array(fim.buffer)], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = nomeArquivo;
+      a.click();
+    }
+
+    /* ==========================================================================
+       DANFE (NF-e) & DANFSe v2.0 (NFS-e)
+       ========================================================================== */
+    function danfseHTML(n, i) {
+      const campo = (rot, val) => `<div><div class="rot">${rot}</div><div>${escHtml(val || "-")}</div></div>`;
+      const secao = t => `<div class="caixa" style="font-weight:700;text-transform:uppercase;font-size:11px">${t}</div>`;
+      const grade = (cols, inner) => `<div class="caixa" style="display:grid;grid-template-columns:${cols};gap:10px">${inner}</div>`;
+      return `<div class="danfe-doc">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border:1px solid #111;padding:10px">
+          <div><h3 style="font-size:22px;color:#0b6e4f">NFS<span style="color:#1b6ac9">e</span></h3><div style="font-size:10px">Nota Fiscal de Serviço eletrônica</div></div>
+          <div style="text-align:center"><h3>DANFSe v2.0</h3><div>Documento Auxiliar da NFS-e</div></div>
+          <div style="text-align:right;font-size:11px">Município: ${escHtml(n.municipioNome || n.municipioEmissao || "-")}<br>
+            Ambiente Gerador: ${escHtml(n.ambienteGerador || "-")}<br>Tipo de Ambiente: ${escHtml(n.tipoAmbiente || "-")}<br>
+            <span id="qr${i}" style="display:inline-block;margin-top:6px"></span></div>
+        </div>
+        <div class="caixa"><span class="rot">Chave de acesso da NFS-e</span>
+          <div class="chave">${escHtml(n.chaveNfse || n.chave || "-")}</div></div>
+        ${grade("1fr 1fr 1.2fr",
+          campo("Número da NFS-e", n.numero) + campo("Competência da NFS-e", fmtData(n.competencia)) + campo("Data e hora da emissão da NFS-e", dataBR(n.data)) +
+          campo("Número da DPS", n.nDPS) + campo("Série da DPS", n.serieDPS) + campo("Data e hora da emissão da DPS", dataBR(n.data)) +
+          campo("Emitente da NFS-e", n.emitenteTipo === "1" ? "Prestador" : n.emitenteTipo) + campo("Situação da NFS-e", n.situacao) + campo("Finalidade", n.finalidade))}
+        ${secao("Prestador / Fornecedor")}
+        ${grade("1.4fr 1fr 1fr 1fr",
+          campo("Nome / Nome empresarial", n.prestador) + campo("CNPJ / CPF / NIF", fmtDoc(n.cnpjPrestador)) +
+          campo("Indicador Municipal (Inscrição)", n.inscricaoPrestador) + campo("Telefone", n.telefonePrestador) +
+          campo("Endereço", n.enderecoPrestador) + campo("Município / Sigla UF", n.municipioNome) +
+          campo("E-mail", n.emailPrestador) + campo("Código IBGE / CEP", n.municipioEmissao) +
+          campo("Simples Nacional na data de competência", n.simplesNacional) + campo("Regime de apuração tributária pelo SN", n.regimeSN))}
+        ${secao("Tomador / Adquirente")}
+        ${grade("1.4fr 1fr 1fr 1fr",
+          campo("Nome / Nome empresarial", n.tomador) + campo("CNPJ / CPF / NIF", fmtDoc(n.cnpjTomador)) +
+          campo("Indicador Municipal (Inscrição)", "-") + campo("Telefone", "-") +
+          campo("Endereço", n.enderecoTomador) + campo("Município / Sigla UF", "-") + campo("E-mail", "-") + campo("Código IBGE / CEP", "-"))}
+        <div class="caixa" style="text-align:center;font-size:11px">O DESTINATÁRIO É O PRÓPRIO TOMADOR/ADQUIRENTE DA OPERAÇÃO<br>INTERMEDIÁRIO DA OPERAÇÃO NÃO IDENTIFICADO NA NFS-e</div>
+        ${secao("Serviço prestado")}
+        ${grade("1fr 1fr 1fr",
+          campo("Código de tributação nacional / municipal", fmtCodServ(n.codigoServico)) +
+          campo("Código da NBS", n.codigoNBS) + campo("Local da prestação / Sigla UF / País", n.municipioIncidencia || n.localPrestacao))}
+        <div class="caixa"><span class="rot">Descrição do serviço</span><div style="white-space:pre-wrap;margin-top:4px">${escHtml(n.servico || "-")}</div></div>
+        ${secao("Tributação municipal (ISSQN)")}
+        ${grade("1fr 1fr 1fr 1fr",
+          campo("Tipo de tributação do ISSQN", n.tribISSQN === "1" ? "Operação Tributável" : n.tribISSQN) +
+          campo("Município / Sigla UF / País de incidência do ISSQN", n.municipioIncidencia) +
+          campo("BC ISSQN", dinheiro(n.baseIss) || "-") + campo("Alíquota aplicada", n.aliquotaIss ? n.aliquotaIss + "%" : "-") +
+          campo("Retenção do ISSQN", n.retencaoISSQN) + campo("ISSQN apurado", dinheiro(n.valorIss) || "-"))}
+        ${secao("Tributação federal (exceto CBS)")}
+        ${grade("1fr 1fr 1fr 1fr",
+          campo("IRRF", dinheiro(n.valorIRRF) || "-") + campo("Contribuição previdenciária - retida", dinheiro(n.valorINSS) || "-") +
+          campo("PIS - débito apuração própria", dinheiro(n.valorPIS) || "-") + campo("COFINS - débito apuração própria", dinheiro(n.valorCOFINS) || "-"))}
+        ${secao("Valor total da NFS-e")}
+        ${grade("1fr 1fr 1fr",
+          campo("Valor da operação / serviço", dinheiro(n.valorServico || n.valor)) +
+          campo("Valor líquido da NFS-e", dinheiro(n.valorLiquido || n.valor)) +
+          campo("Total do IBS/CBS", "R$ 0,00"))}
+        ${secao("Informações complementares")}
+        <div class="caixa" style="min-height:70px">${escHtml(n.infoComplementar || "")}
+          <div>Totais aproximados dos tributos cfe. Lei nº 12.741/2012: Federais: -; Estaduais: -; Municipais: -;</div></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1.6fr;border:1px solid #111;border-top:0">
+          <div style="padding:8px 10px;border-right:1px solid #111"><div class="rot">Data cientificação:</div><div style="height:26px"></div></div>
+          <div style="padding:8px 10px;border-right:1px solid #111"><div class="rot">Identificação e assinatura</div><div style="height:26px"></div></div>
+          <div style="padding:8px 10px"><div class="rot">Nº NFS-e / Chave NFS-e</div><div class="chave" style="font-size:11px">${escHtml(n.numero || "-")} / ${escHtml(n.chaveNfse || n.chave || "-")}</div></div>
+        </div>
+      </div>`;
+    }
+
+    async function abrirConsultaOficial(chave) {
+      const copiado = await copiarTexto(chave);
+      if (copiado) {
+        showToast("Chave copiada para a área de transferência");
+      }
+      window.open("https://www.nfse.gov.br/consultapublica", "_blank", "noopener");
+    }
+
+    function imprimirDanfe() {
+      document.body.classList.add("imprimindo-danfe");
+      const limparImpressao = () => document.body.classList.remove("imprimindo-danfe");
+      window.addEventListener("afterprint", limparImpressao, { once: true });
+      setTimeout(() => window.print(), 250);
+      setTimeout(limparImpressao, 60000);
+    }
+
+    function fecharDanfe() {
+      $("danfeWrapper").classList.remove("visivel");
+      $("danfe").innerHTML = "";
+    }
+
+    function gerarDanfe() {
+      $("danfe").innerHTML = notas.map((n, i) => n.ehNfse ? danfseHTML(n, i) : `
+        <div class="danfe-doc">
+          <div class="topo">
+            <div><div class="rot">Emitente</div><h3>${escHtml(n.emitente || "—")}</h3>
+              <div>${escHtml(n.enderecoEmitente || "")}</div>
+              <div>CNPJ ${escHtml(fmtDoc(n.cnpjEmitente))}${n.ieEmitente ? " · IE " + escHtml(n.ieEmitente) : ""}</div></div>
+            <div style="text-align:center"><h3>DANFE</h3>
+              <div>Documento Auxiliar da<br>Nota Fiscal Eletrônica</div>
+              <div style="margin-top:6px">Nº <b>${escHtml(n.numero || "—")}</b><br>Série <b>${escHtml(n.serie || "—")}</b></div></div>
+            <div><div class="rot">Chave de acesso</div>
+              <svg id="barras${i}"></svg>
+              <div class="chave">${escHtml((n.chave || "").replace(/(.{4})/g, "$1 ").trim() || "—")}</div>
+              ${n.protocolo ? `<div style="margin-top:6px"><span class="rot">Protocolo de autorização</span><br>${escHtml(n.protocolo)}</div>` : ""}</div>
+          </div>
+          <div class="caixa"><span class="rot">Natureza da operação</span><br>${escHtml(n.natureza || "—")} · Emissão: ${escHtml(dataBR(n.data))}</div>
+          <div class="caixa"><span class="rot">Destinatário / Remetente</span><br>
+            <b>${escHtml(n.destinatario || "—")}</b> · CNPJ/CPF ${escHtml(fmtDoc(n.cnpjDestinatario))}<br>${escHtml(n.enderecoDestinatario || "")}</div>
+          <div class="caixa" style="padding:0">
+            <table><tr><th>Código</th><th>Descrição</th><th>NCM</th><th>CFOP</th><th>Un</th><th class="num">Qtd</th><th class="num">V. unit.</th><th class="num">V. total</th></tr>
+            ${n.itens.map(it => `<tr><td>${escHtml(it.codigo)}</td><td>${escHtml(it.descricao)}</td><td>${escHtml(it.ncm)}</td><td>${escHtml(it.cfop)}</td><td>${escHtml(it.unidade)}</td>
+              <td class="num">${escHtml(it.qtd)}</td><td class="num">${dinheiro(it.unitario)}</td><td class="num">${dinheiro(it.total)}</td></tr>`).join("")}
+            ${n.servico ? `<tr><td colspan="8">${escHtml(n.servico)}</td></tr>` : ""}
+            </table></div>
+          <div class="caixa" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px">
+            <span>Base ICMS: <b>${dinheiro(n.baseIcms)}</b></span>
+            <span>Valor ICMS: <b>${dinheiro(n.valorIcms)}</b></span>
+            <span>Produtos: <b>${dinheiro(n.valorProdutos)}</b></span>
+            <span>Frete: <b>${dinheiro(n.valorFrete)}</b></span>
+            <span>Desconto: <b>${dinheiro(n.valorDesconto)}</b></span>
+            <span style="font-size:15px">Total da nota: <b>${dinheiro(n.valor)}</b></span>
+          </div>
+          <div class="caixa" style="font-size:10.5px;color:#333">DANFE gerada a partir do XML pelo Conversor XML Fiscal. A validade jurídica da nota é a do XML autorizado — confira a chave de acesso no portal da NF-e.</div>
+        </div>
+      `).join("");
+
+      notas.forEach((n, i) => {
+        const qrEl = document.getElementById("qr" + i);
+        if (qrEl && window.QRCode && (n.chaveNfse || n.chave)) {
+          new QRCode(qrEl, {
+            text: "https://www.nfse.gov.br/consultapublica?chave=" + (n.chaveNfse || n.chave),
+            width: 84,
+            height: 84
+          });
+        }
+        if (n.chave && window.JsBarcode) {
+          try {
+            JsBarcode("#barras" + i, n.chave, { format: "CODE128C", displayValue: false, margin: 0, height: 52 });
+          } catch (e) {}
+        }
+      });
+
+      $("danfeWrapper").classList.add("visivel");
+      $("danfeWrapper").scrollIntoView({ behavior: "smooth" });
+      setTimeout(() => imprimirDanfe(), 550);
+    }
+
+    function limpar() {
+      notas = [];
+      fecharDanfe();
+      render();
+      setStatus("Nenhum arquivo XML carregado.");
+      showToast("Lista de notas limpa");
+    }
+
+    /* ==========================================================================
+       EVENTOS DE UPLOAD, DRAG & DROP E EXEMPLO
+       ========================================================================== */
+    const solta = $("solta");
+    solta.addEventListener("click", e => {
+      if (e.target.closest("#btnExemplo")) return;
+      $("seletor").click();
+    });
+    solta.addEventListener("keydown", e => {
+      if (e.key === "Enter" || e.key === " ") {
+        if (e.target.closest("#btnExemplo")) return;
+        e.preventDefault();
+        $("seletor").click();
+      }
+    });
+    $("btnExemplo").addEventListener("click", e => {
+      e.stopPropagation();
+      carregarExemplo();
+    });
+    $("seletor").addEventListener("change", e => adicionar(e.target.files));
+
+    document.addEventListener("dragover", e => {
+      e.preventDefault();
+      solta.classList.add("drag-over");
+    });
+    document.addEventListener("dragleave", e => {
+      if (!e.relatedTarget) solta.classList.remove("drag-over");
+    });
+    document.addEventListener("drop", e => {
+      e.preventDefault();
+      solta.classList.remove("drag-over");
+      if (e.dataTransfer && e.dataTransfer.files.length) {
+        mostrarAba(false);
+        adicionar(e.dataTransfer.files);
+      }
+    });
+
+    /* ==========================================================================
+       ABAS (SEGMENTED CONTROL)
+       ========================================================================== */
+    function mostrarAba(chave) {
+      $("painelXml").classList.toggle("hidden", chave);
+      $("painelChave").classList.toggle("hidden", !chave);
+      $("abaXml").classList.toggle("active", !chave);
+      $("abaChave").classList.toggle("active", chave);
+      $("abaXml").setAttribute("aria-selected", String(!chave));
+      $("abaChave").setAttribute("aria-selected", String(chave));
+      if (chave) $("chaveManual").focus();
+    }
+
+    $("abaXml").addEventListener("click", () => mostrarAba(false));
+    $("abaChave").addEventListener("click", () => mostrarAba(true));
+
+    /* ==========================================================================
+       VALIDAÇÃO DA CHAVE DE 50 DÍGITOS (MÓDULO 11)
+       ========================================================================== */
+    (function () {
+      const inp = $("chaveManual");
+      const btn = $("btnChaveManual");
+      const conta = $("chaveConta");
+      const prog = $("chaveProgresso");
+
+      inp.addEventListener("input", () => {
+        const d = inp.value.replace(/\D/g, "").slice(0, 50);
+        inp.value = d.replace(/(\d{4})(?=\d)/g, "$1 ");
+
+        prog.style.width = (d.length / 50 * 100) + "%";
+        inp.classList.remove("valid", "invalid");
+        prog.classList.remove("valid", "invalid");
+        conta.classList.remove("valid", "invalid");
+
+        let dvOk = false;
+        if (d.length === 50) {
+          let soma = 0, peso = 2;
+          for (let i = 48; i >= 0; i--) {
+            soma += parseInt(d[i], 10) * peso;
+            peso = peso === 9 ? 2 : peso + 1;
+          }
+          let dv = 11 - (soma % 11);
+          if (dv >= 10) dv = 0;
+          dvOk = (dv === parseInt(d[49], 10));
+
+          if (dvOk) {
+            inp.classList.add("valid");
+            prog.classList.add("valid");
+            conta.classList.add("valid");
+          } else {
+            inp.classList.add("invalid");
+            prog.classList.add("invalid");
+            conta.classList.add("invalid");
+          }
+        }
+
+        conta.textContent = d.length + " de 50 dígitos" + (
+          d.length === 50
+            ? (dvOk
+                ? " — chave válida e conferida."
+                : " — dígito verificador inválido. Confira se algum número foi digitado errado.")
+            : ""
+        );
+        btn.disabled = !(d.length === 50 && dvOk);
+      });
+
+      btn.addEventListener("click", async () => {
+        const d = inp.value.replace(/\D/g, "");
+        if (d.length !== 50) return;
+        await copiarTexto(d);
+        showToast("Chave copiada para a área de transferência");
+        window.open("https://www.nfse.gov.br/consultapublica", "_blank", "noopener");
+      });
+    })();
+
+    /* ==========================================================================
+       FAVORITAR & COMPARTILHAMENTO NO RODAPÉ
+       ========================================================================== */
+    $("btnFavoritar").addEventListener("click", () => {
+      const isMac = /Mac/i.test(navigator.platform || navigator.userAgent);
+      showToast("Pressione " + (isMac ? "Cmd + D" : "Ctrl + D") + " para salvar nos favoritos");
+    });
+
+    (function () {
+      const url = location.href.split("#")[0];
+      const titulo = document.title;
+      $("shareWa").href = "https://wa.me/?text=" + encodeURIComponent(titulo + " " + url);
+      $("shareFb").href = "https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(url);
+      $("shareX").href = "https://twitter.com/intent/tweet?text=" + encodeURIComponent(titulo) + "&url=" + encodeURIComponent(url);
+
+      $("btnCopiarLink").addEventListener("click", async () => {
+        const ok = await copiarTexto(url);
+        if (ok) showToast("Link copiado");
+        else showToast("Não foi possível copiar o link", true);
+      });
+    })();
+  </script>
+</body>
+</html>
