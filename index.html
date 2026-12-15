@@ -117,9 +117,9 @@ function lerNota(xml, nomeArquivo){
   });
   const servico = txt(inf,"Discriminacao") || txt(inf,"xDescServ");
   const ehNfse = !!(doc.getElementsByTagName("infNFSe")[0] || doc.getElementsByTagName("InfNfse")[0]);
-  const emitN = inf.getElementsByTagName("emit")[0] || emit;
+  const emitN = inf.getElementsByTagName("emit")[0] || inf.getElementsByTagName("prest")[0] || emit;
   const tomaN = inf.getElementsByTagName("toma")[0] || dest;
-  const ender = (el) => { const e = el.getElementsByTagName("enderNac")[0] || el.getElementsByTagName("Endereco")[0] || el;
+  const ender = (el) => { const e = el.getElementsByTagName("enderNac")[0] || el.getElementsByTagName("end")[0] || el.getElementsByTagName("Endereco")[0] || el;
     return [txt(e,"xLgr"),txt(e,"nro"),txt(e,"xBairro"),txt(e,"xMun")||txt(e,"Municipio"),txt(e,"UF"),txt(e,"CEP")].filter(Boolean).join(", "); };
   return {
     arquivo: nomeArquivo,
@@ -158,7 +158,19 @@ function lerNota(xml, nomeArquivo){
     aliquotaIss: txt(inf,"pAliq") || txt(inf,"Aliquota"),
     valorIss: numero(txt(inf,"vISSQN") || txt(inf,"ValorIss")),
     valorLiquido: numero(txt(inf,"vLiq") || txt(inf,"ValorLiquidoNfse")),
-    chaveNfse: (inf.getAttribute && inf.getAttribute("Id") || "").replace(/^NFS/, "")
+    chaveNfse: txt(inf,"chNFSe") || txt(doc,"chNFSe") || ((inf.getAttribute && inf.getAttribute("Id") || "").replace(/^NFS/, "")),
+    nDPS: txt(inf,"nDPS"), serieDPS: txt(inf,"serie"),
+    emitenteTipo: txt(inf,"tpEmit"), situacao: txt(inf,"cStat"), finalidade: txt(inf,"finNFSe"),
+    ambienteGerador: txt(inf,"ambGer"), tipoAmbiente: txt(inf,"tpAmb"),
+    municipioNome: txt(inf,"xLocEmi") || txt(inf,"xLocIncid"),
+    municipioIncidencia: txt(inf,"xLocIncid"),
+    telefonePrestador: txt(emitN,"fone"), emailPrestador: txt(emitN,"email"),
+    simplesNacional: txt(inf,"opSimpNac"), regimeSN: txt(inf,"regApTribSN"),
+    codigoNBS: txt(inf,"cNBS"),
+    tribISSQN: txt(inf,"tribISSQN"), retencaoISSQN: txt(inf,"tpRetISSQN"),
+    valorIRRF: numero(txt(inf,"vRetIRRF")), valorINSS: numero(txt(inf,"vRetCP")),
+    valorPIS: numero(txt(inf,"vPis")), valorCOFINS: numero(txt(inf,"vCofins")),
+    infoComplementar: txt(inf,"xInfComp")
   };
 }
 
@@ -208,40 +220,74 @@ function baixarExcel(){
 }
 
 
+
+const fmtDoc = v => { const d=String(v||"").replace(/\D/g,"");
+  if(d.length===14) return d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/,"$1.$2.$3/$4-$5");
+  if(d.length===11) return d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,"$1.$2.$3-$4");
+  return v||"—"; };
+const fmtData = v => { if(!v) return "—"; const m=String(v).match(/(\d{4})-(\d{2})-(\d{2})/);
+  return m ? m[3]+"/"+m[2]+"/"+m[1] : v; };
+const fmtCodServ = v => { const d=String(v||"").replace(/\D/g,"");
+  return d.length===6 ? d.slice(0,2)+"."+d.slice(2,4)+"."+d.slice(4) : (v||"—"); };
 function danfseHTML(n,i){
-  const campo=(rot,val)=>`<div><div class="rot">${rot}</div><div>${val||"—"}</div></div>`;
+  const campo=(rot,val)=>`<div><div class="rot">${rot}</div><div>${val||"-"}</div></div>`;
+  const secao=t=>`<div class="caixa" style="font-weight:700;text-transform:uppercase;font-size:11px">${t}</div>`;
+  const grade=(cols,inner)=>`<div class="caixa" style="display:grid;grid-template-columns:${cols};gap:10px">${inner}</div>`;
   return `<div class="danfe-doc">
-    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
-      <div><h3 style="font-size:20px;color:#0b6e4f">NFS-e</h3><div style="font-size:10px">Nota Fiscal de Serviço eletrônica</div></div>
-      <div style="text-align:center"><h3>DANFSe</h3><div>Documento Auxiliar da NFS-e</div></div>
-      <div style="text-align:right;font-size:11px">Município: ${n.municipioEmissao||"—"}<br><span id="qr${i}" style="display:inline-block;margin-top:6px"></span></div>
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border:1px solid #111;padding:10px">
+      <div><h3 style="font-size:22px;color:#0b6e4f">NFS<span style="color:#1b6ac9">e</span></h3><div style="font-size:10px">Nota Fiscal de Serviço eletrônica</div></div>
+      <div style="text-align:center"><h3>DANFSe v2.0</h3><div>Documento Auxiliar da NFS-e</div></div>
+      <div style="text-align:right;font-size:11px">Município: ${n.municipioNome||n.municipioEmissao||"-"}<br>
+        Ambiente Gerador: ${n.ambienteGerador||"-"}<br>Tipo de Ambiente: ${n.tipoAmbiente||"-"}<br>
+        <span id="qr${i}" style="display:inline-block;margin-top:6px"></span></div>
     </div>
-    <div class="caixa" style="border-top:1px solid #111"><span class="rot">Chave de acesso da NFS-e</span>
-      <div class="chave">${n.chaveNfse||n.chave||"—"}</div></div>
-    <div class="caixa" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">
-      ${campo("Número da NFS-e",n.numero)}${campo("Competência",n.competencia)}${campo("Data e hora da emissão",dataBR(n.data))}
+    <div class="caixa"><span class="rot">Chave de acesso da NFS-e</span>
+      <div class="chave">${n.chaveNfse||n.chave||"-"}</div></div>
+    ${grade("1fr 1fr 1.2fr",
+      campo("Número da NFS-e",n.numero)+campo("Competência da NFS-e",fmtData(n.competencia))+campo("Data e hora da emissão da NFS-e",dataBR(n.data))+
+      campo("Número da DPS",n.nDPS)+campo("Série da DPS",n.serieDPS)+campo("Data e hora da emissão da DPS",dataBR(n.data))+
+      campo("Emitente da NFS-e",n.emitenteTipo==="1"?"Prestador":n.emitenteTipo)+campo("Situação da NFS-e",n.situacao)+campo("Finalidade",n.finalidade))}
+    ${secao("Prestador / Fornecedor")}
+    ${grade("1.4fr 1fr 1fr 1fr",
+      campo("Nome / Nome empresarial",n.prestador)+campo("CNPJ / CPF / NIF",fmtDoc(n.cnpjPrestador))+
+      campo("Indicador Municipal (Inscrição)",n.inscricaoPrestador)+campo("Telefone",n.telefonePrestador)+
+      campo("Endereço",n.enderecoPrestador)+campo("Município / Sigla UF",n.municipioNome)+
+      campo("E-mail",n.emailPrestador)+campo("Código IBGE / CEP",n.municipioEmissao)+
+      campo("Simples Nacional na data de competência",n.simplesNacional)+campo("Regime de apuração tributária pelo SN",n.regimeSN))}
+    ${secao("Tomador / Adquirente")}
+    ${grade("1.4fr 1fr 1fr 1fr",
+      campo("Nome / Nome empresarial",n.tomador)+campo("CNPJ / CPF / NIF",fmtDoc(n.cnpjTomador))+
+      campo("Indicador Municipal (Inscrição)","-")+campo("Telefone","-")+
+      campo("Endereço",n.enderecoTomador)+campo("Município / Sigla UF","-")+campo("E-mail","-")+campo("Código IBGE / CEP","-"))}
+    <div class="caixa" style="text-align:center;font-size:11px">O DESTINATÁRIO É O PRÓPRIO TOMADOR/ADQUIRENTE DA OPERAÇÃO<br>INTERMEDIÁRIO DA OPERAÇÃO NÃO IDENTIFICADO NA NFS-e</div>
+    ${secao("Serviço prestado")}
+    ${grade("1fr 1fr 1fr",
+      campo("Código de tributação nacional / municipal",fmtCodServ(n.codigoServico))+
+      campo("Código da NBS",n.codigoNBS)+campo("Local da prestação / Sigla UF / País",n.municipioIncidencia||n.localPrestacao))}
+    <div class="caixa"><span class="rot">Descrição do serviço</span><div style="white-space:pre-wrap;margin-top:4px">${n.servico||"-"}</div></div>
+    ${secao("Tributação municipal (ISSQN)")}
+    ${grade("1fr 1fr 1fr 1fr",
+      campo("Tipo de tributação do ISSQN",n.tribISSQN==="1"?"Operação Tributável":n.tribISSQN)+
+      campo("Município / Sigla UF / País de incidência do ISSQN",n.municipioIncidencia)+
+      campo("BC ISSQN",dinheiro(n.baseIss)||"-")+campo("Alíquota aplicada",n.aliquotaIss?n.aliquotaIss+"%":"-")+
+      campo("Retenção do ISSQN",n.retencaoISSQN)+campo("ISSQN apurado",dinheiro(n.valorIss)||"-"))}
+    ${secao("Tributação federal (exceto CBS)")}
+    ${grade("1fr 1fr 1fr 1fr",
+      campo("IRRF",dinheiro(n.valorIRRF)||"-")+campo("Contribuição previdenciária - retida",dinheiro(n.valorINSS)||"-")+
+      campo("PIS - débito apuração própria",dinheiro(n.valorPIS)||"-")+campo("COFINS - débito apuração própria",dinheiro(n.valorCOFINS)||"-"))}
+    ${secao("Valor total da NFS-e")}
+    ${grade("1fr 1fr 1fr",
+      campo("Valor da operação / serviço",dinheiro(n.valorServico||n.valor))+
+      campo("Valor líquido da NFS-e",dinheiro(n.valorLiquido||n.valor))+
+      campo("Total do IBS/CBS","R$ 0,00"))}
+    ${secao("Informações complementares")}
+    <div class="caixa" style="min-height:70px">${n.infoComplementar||""}
+      <div>Totais aproximados dos tributos cfe. Lei nº 12.741/2012: Federais: -; Estaduais: -; Municipais: -;</div></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1.6fr;border:1px solid #111;border-top:0">
+      <div style="padding:8px 10px;border-right:1px solid #111"><div class="rot">Data cientificação:</div><div style="height:26px"></div></div>
+      <div style="padding:8px 10px;border-right:1px solid #111"><div class="rot">Identificação e assinatura</div><div style="height:26px"></div></div>
+      <div style="padding:8px 10px"><div class="rot">Nº NFS-e / Chave NFS-e</div><div class="chave" style="font-size:11px">${n.numero||"-"} / ${n.chaveNfse||n.chave||"-"}</div></div>
     </div>
-    <div class="caixa"><div class="rot" style="font-weight:700;color:#111">Prestador / Fornecedor</div>
-      <div style="display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:10px;margin-top:6px">
-      ${campo("Nome / Nome empresarial",n.prestador)}${campo("CNPJ / CPF",n.cnpjPrestador)}${campo("Inscrição municipal",n.inscricaoPrestador)}
-      </div><div style="margin-top:6px">${campo("Endereço",n.enderecoPrestador)}</div></div>
-    <div class="caixa"><div class="rot" style="font-weight:700;color:#111">Tomador / Adquirente</div>
-      <div style="display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:10px;margin-top:6px">
-      ${campo("Nome / Nome empresarial",n.tomador)}${campo("CNPJ / CPF",n.cnpjTomador)}${campo("Local da prestação",n.localPrestacao)}
-      </div><div style="margin-top:6px">${campo("Endereço",n.enderecoTomador)}</div></div>
-    <div class="caixa"><div class="rot" style="font-weight:700;color:#111">Serviço prestado</div>
-      <div style="margin-top:6px">${campo("Código de tributação nacional",n.codigoServico)}</div>
-      <div style="margin-top:8px;white-space:pre-wrap">${n.servico||"—"}</div></div>
-    <div class="caixa"><div class="rot" style="font-weight:700;color:#111">Tributação municipal (ISSQN)</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:10px;margin-top:6px">
-      ${campo("BC ISSQN",dinheiro(n.baseIss))}${campo("Alíquota aplicada",n.aliquotaIss?n.aliquotaIss+"%":"—")}
-      ${campo("ISSQN apurado",dinheiro(n.valorIss))}${campo("Valor do serviço",dinheiro(n.valorServico))}
-      </div></div>
-    <div class="caixa" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px">
-      <span>Valor total da NFS-e: <b>${dinheiro(n.valorServico||n.valor)}</b></span>
-      <span style="font-size:15px">Valor líquido da NFS-e: <b>${dinheiro(n.valorLiquido||n.valor)}</b></span>
-    </div>
-    <div class="caixa" style="font-size:10.5px;color:#333">DANFSe gerada a partir do XML pelo conversor do Klinger. A validade é a do XML autorizado — confira a chave de acesso no portal nacional da NFS-e.</div>
   </div>`;
 }
 function gerarDanfe(){
