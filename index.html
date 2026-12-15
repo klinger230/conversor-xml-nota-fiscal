@@ -1693,9 +1693,9 @@
           </svg>
           Copiar link
         </button>
-        <a id="shareWa" class="footer-btn" target="_blank" rel="noopener">WhatsApp</a>
-        <a id="shareX" class="footer-btn" target="_blank" rel="noopener">X</a>
-        <a id="shareFb" class="footer-btn" target="_blank" rel="noopener">Facebook</a>
+        <button type="button" id="shareWa" class="footer-btn">WhatsApp</button>
+        <button type="button" id="shareX" class="footer-btn">X</button>
+        <button type="button" id="shareFb" class="footer-btn">Facebook</button>
       </div>
     </div>
   </footer>
@@ -2611,7 +2611,10 @@
     (function () {
       const url = location.href.split("#")[0];
       const titulo = document.title;
-      $("shareWa").href = "https://wa.me/?text=" + encodeURIComponent(titulo + " " + url);
+      $("shareWa").addEventListener("click",()=>window.open("https://wa.me/?text="+encodeURIComponent(titulo+" "+url),"_blank"));
+      $("shareFb").addEventListener("click",()=>window.open("https://www.facebook.com/sharer/sharer.php?u="+encodeURIComponent(url),"_blank"));
+      $("shareX").addEventListener("click",()=>window.open("https://twitter.com/intent/tweet?text="+encodeURIComponent(titulo)+"&url="+encodeURIComponent(url),"_blank"));
+      if(false)$("shareWa").href = "https://wa.me/?text=" + encodeURIComponent(titulo + " " + url);
       $("shareFb").href = "https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(url);
       $("shareX").href = "https://twitter.com/intent/tweet?text=" + encodeURIComponent(titulo) + "&url=" + encodeURIComponent(url);
 
