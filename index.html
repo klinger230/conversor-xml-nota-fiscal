@@ -80,7 +80,7 @@
 
   <div class="acoes">
     <button class="btn btn-main" id="btnExcel" disabled onclick="baixarExcel()">Baixar Excel</button>
-    <button class="btn btn-sec" id="btnDanfe" disabled onclick="gerarDanfe()">Gerar DANFE (PDF)</button>
+    <button class="btn btn-sec" id="btnDanfe" disabled onclick="gerarDanfe()">Gerar DANFE / DANFSe (PDF)</button>
     <button class="btn btn-sec" id="btnPdf" disabled onclick="window.print()">Gerar PDF resumo</button>
     <button class="btn btn-sec" id="btnLimpar" disabled onclick="limpar()">Limpar</button>
   </div>
@@ -115,18 +115,23 @@ function lerNota(xml, nomeArquivo){
       unitario: numero(txt(prod,"vUnCom")), total: numero(txt(prod,"vProd"))
     };
   });
-  const servico = txt(inf,"Discriminacao");
+  const servico = txt(inf,"Discriminacao") || txt(inf,"xDescServ");
+  const ehNfse = !!(doc.getElementsByTagName("infNFSe")[0] || doc.getElementsByTagName("InfNfse")[0]);
+  const emitN = inf.getElementsByTagName("emit")[0] || emit;
+  const tomaN = inf.getElementsByTagName("toma")[0] || dest;
+  const ender = (el) => { const e = el.getElementsByTagName("enderNac")[0] || el.getElementsByTagName("Endereco")[0] || el;
+    return [txt(e,"xLgr"),txt(e,"nro"),txt(e,"xBairro"),txt(e,"xMun")||txt(e,"Municipio"),txt(e,"UF"),txt(e,"CEP")].filter(Boolean).join(", "); };
   return {
     arquivo: nomeArquivo,
-    numero: txt(ide,"nNF") || txt(inf,"Numero"),
+    numero: txt(ide,"nNF") || txt(inf,"nNFSe") || txt(inf,"Numero"),
     serie: txt(ide,"serie"),
-    data: txt(ide,"dhEmi") || txt(ide,"dEmi") || txt(inf,"DataEmissao"),
+    data: txt(ide,"dhEmi") || txt(ide,"dEmi") || txt(inf,"dhEmi") || txt(inf,"DataEmissao"),
     chave,
     emitente: txt(emit,"xNome") || txt(emit,"RazaoSocial"),
     cnpjEmitente: txt(emit,"CNPJ") || txt(emit,"Cpf"),
     destinatario: txt(dest,"xNome") || txt(dest,"RazaoSocial"),
     cnpjDestinatario: txt(dest,"CNPJ") || txt(dest,"Cpf"),
-    valor: numero(txt(total,"vNF") || txt(total,"ValorLiquidoNfse") || txt(inf,"ValorServicos")),
+    valor: numero(txt(total,"vNF") || txt(inf,"vLiq") || txt(total,"ValorLiquidoNfse") || txt(inf,"ValorServicos")),
     servico, itens,
     protocolo: txt(doc,"nProt"),
     natureza: txt(ide,"natOp"),
@@ -135,7 +140,25 @@ function lerNota(xml, nomeArquivo){
     ieEmitente: txt(emit,"IE"),
     baseIcms: numero(txt(total,"vBC")), valorIcms: numero(txt(total,"vICMS")),
     valorProdutos: numero(txt(total,"vProd")), valorFrete: numero(txt(total,"vFrete")),
-    valorDesconto: numero(txt(total,"vDesc"))
+    valorDesconto: numero(txt(total,"vDesc")),
+    ehNfse,
+    competencia: txt(inf,"dCompet") || txt(inf,"Competencia"),
+    municipioEmissao: txt(inf,"cLocEmi"),
+    prestador: txt(emitN,"xNome") || txt(emit,"RazaoSocial"),
+    cnpjPrestador: txt(emitN,"CNPJ") || txt(emitN,"CPF") || txt(emit,"Cnpj"),
+    enderecoPrestador: ender(emitN),
+    inscricaoPrestador: txt(emitN,"IM") || txt(emit,"InscricaoMunicipal"),
+    tomador: txt(tomaN,"xNome") || txt(dest,"RazaoSocial"),
+    cnpjTomador: txt(tomaN,"CNPJ") || txt(tomaN,"CPF") || txt(dest,"Cnpj"),
+    enderecoTomador: ender(tomaN),
+    codigoServico: txt(inf,"cTribNac") || txt(inf,"ItemListaServico"),
+    localPrestacao: txt(inf,"cLocPrestacao") || txt(inf,"MunicipioPrestacao"),
+    valorServico: numero(txt(inf,"vServ") || txt(inf,"ValorServicos")),
+    baseIss: numero(txt(inf,"vBC") || txt(inf,"BaseCalculo")),
+    aliquotaIss: txt(inf,"pAliq") || txt(inf,"Aliquota"),
+    valorIss: numero(txt(inf,"vISSQN") || txt(inf,"ValorIss")),
+    valorLiquido: numero(txt(inf,"vLiq") || txt(inf,"ValorLiquidoNfse")),
+    chaveNfse: (inf.getAttribute && inf.getAttribute("Id") || "").replace(/^NFS/, "")
   };
 }
 
@@ -184,8 +207,45 @@ function baixarExcel(){
   $("status").textContent = "Planilha baixada: notas-fiscais.csv (abre no Excel).";
 }
 
+
+function danfseHTML(n,i){
+  const campo=(rot,val)=>`<div><div class="rot">${rot}</div><div>${val||"—"}</div></div>`;
+  return `<div class="danfe-doc">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
+      <div><h3 style="font-size:20px;color:#0b6e4f">NFS-e</h3><div style="font-size:10px">Nota Fiscal de Serviço eletrônica</div></div>
+      <div style="text-align:center"><h3>DANFSe</h3><div>Documento Auxiliar da NFS-e</div></div>
+      <div style="text-align:right;font-size:11px">Município: ${n.municipioEmissao||"—"}<br><span id="qr${i}" style="display:inline-block;margin-top:6px"></span></div>
+    </div>
+    <div class="caixa" style="border-top:1px solid #111"><span class="rot">Chave de acesso da NFS-e</span>
+      <div class="chave">${n.chaveNfse||n.chave||"—"}</div></div>
+    <div class="caixa" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">
+      ${campo("Número da NFS-e",n.numero)}${campo("Competência",n.competencia)}${campo("Data e hora da emissão",dataBR(n.data))}
+    </div>
+    <div class="caixa"><div class="rot" style="font-weight:700;color:#111">Prestador / Fornecedor</div>
+      <div style="display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:10px;margin-top:6px">
+      ${campo("Nome / Nome empresarial",n.prestador)}${campo("CNPJ / CPF",n.cnpjPrestador)}${campo("Inscrição municipal",n.inscricaoPrestador)}
+      </div><div style="margin-top:6px">${campo("Endereço",n.enderecoPrestador)}</div></div>
+    <div class="caixa"><div class="rot" style="font-weight:700;color:#111">Tomador / Adquirente</div>
+      <div style="display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:10px;margin-top:6px">
+      ${campo("Nome / Nome empresarial",n.tomador)}${campo("CNPJ / CPF",n.cnpjTomador)}${campo("Local da prestação",n.localPrestacao)}
+      </div><div style="margin-top:6px">${campo("Endereço",n.enderecoTomador)}</div></div>
+    <div class="caixa"><div class="rot" style="font-weight:700;color:#111">Serviço prestado</div>
+      <div style="margin-top:6px">${campo("Código de tributação nacional",n.codigoServico)}</div>
+      <div style="margin-top:8px;white-space:pre-wrap">${n.servico||"—"}</div></div>
+    <div class="caixa"><div class="rot" style="font-weight:700;color:#111">Tributação municipal (ISSQN)</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:10px;margin-top:6px">
+      ${campo("BC ISSQN",dinheiro(n.baseIss))}${campo("Alíquota aplicada",n.aliquotaIss?n.aliquotaIss+"%":"—")}
+      ${campo("ISSQN apurado",dinheiro(n.valorIss))}${campo("Valor do serviço",dinheiro(n.valorServico))}
+      </div></div>
+    <div class="caixa" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px">
+      <span>Valor total da NFS-e: <b>${dinheiro(n.valorServico||n.valor)}</b></span>
+      <span style="font-size:15px">Valor líquido da NFS-e: <b>${dinheiro(n.valorLiquido||n.valor)}</b></span>
+    </div>
+    <div class="caixa" style="font-size:10.5px;color:#333">DANFSe gerada a partir do XML pelo conversor do Klinger. A validade é a do XML autorizado — confira a chave de acesso no portal nacional da NFS-e.</div>
+  </div>`;
+}
 function gerarDanfe(){
-  $("danfe").innerHTML = notas.map((n,i) => `
+  $("danfe").innerHTML = notas.map((n,i) => n.ehNfse ? danfseHTML(n,i) : `
   <div class="danfe-doc">
     <div class="topo">
       <div><div class="rot">Emitente</div><h3>${n.emitente || "—"}</h3>
@@ -219,6 +279,10 @@ function gerarDanfe(){
     <div class="caixa" style="font-size:10.5px;color:#333">DANFE gerada a partir do XML pelo conversor do Klinger. A validade da nota é a do XML autorizado — confira a chave de acesso no portal da NF-e.</div>
   </div>`).join("");
   notas.forEach((n,i) => {
+    const qrEl = document.getElementById("qr"+i);
+    if(qrEl && window.QRCode && (n.chaveNfse || n.chave)){
+      new QRCode(qrEl, {text:"https://www.nfse.gov.br/consultapublica?chave="+(n.chaveNfse||n.chave), width:84, height:84});
+    }
     if(n.chave && window.JsBarcode){
       try { JsBarcode("#barras"+i, n.chave, {format:"CODE128C", displayValue:false, margin:0, height:52}); } catch(e){}
     }
@@ -235,5 +299,6 @@ document.addEventListener("dragleave", () => $("solta").classList.remove("sobre"
 document.addEventListener("drop", e => { e.preventDefault(); $("solta").classList.remove("sobre"); adicionar(e.dataTransfer.files); });
 </script>
 <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
 </body>
 </html>
