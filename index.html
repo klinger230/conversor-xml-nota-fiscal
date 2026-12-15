@@ -107,6 +107,26 @@ body.est2 .aviso b,body.est2 .aviso strong,body.est4 .aviso b,body.est4 .aviso s
 body.est2 button:disabled,body.est4 button:disabled{opacity:.75!important;color:#4b4234!important}
 body.est2 .btn-main:disabled,body.est4 .btn-main:disabled{background:#93b4f5!important;color:#fff!important}
 body.est2 a,body.est4 a{color:#1d4ed8!important}
+
+/* seletor único: bolinhas com nome, sem botão brigando */
+#temaBtn{display:none!important}
+#estilosXml{flex-direction:column;align-items:flex-start;gap:6px;border-radius:16px}
+#estilosXml .rot{font:600 11px/1 monospace;letter-spacing:.12em;text-transform:uppercase;color:#cbd5e1}
+#estilosXml .fileira{display:flex;gap:8px}
+
+/* clássico/moderno dentro da caixinha de estilo */
+#temaBtn{display:block!important;position:static!important;margin-top:8px!important;width:100%}
+
+/* clássico/moderno no canto superior esquerdo */
+#temaBtn{display:block!important;position:fixed!important;left:16px!important;top:16px!important;right:auto!important;bottom:auto!important;margin:0!important;width:auto!important;z-index:9998}
+
+/* celular: cantos menorzinhos, título respira */
+@media(max-width:640px){
+  #estilosXml{right:10px;top:10px;padding:7px 8px}
+  #estilosXml button{width:20px;height:20px}
+  #temaBtn{left:10px!important;top:10px!important;padding:7px 10px!important;font-size:12px!important}
+  .wrap{padding-top:76px!important}
+}
 </style>
 <meta property="og:title" content="Conversor de XML de Nota Fiscal">
 <meta property="og:description" content="XML vira Excel, DANFE e DANFSe com chave e QR code — e baixa a oficial pela chave, sem certificado.">
@@ -599,6 +619,28 @@ body.est5{background:#1c0f0f!important;color:#ffecec!important}
   var notas=document.getElementById('notas');
   notas.parentNode.insertBefore(fav,notas.nextSibling);
 })();
+</script>
+
+<script>
+(function(){
+  var caixa=document.getElementById('estilosXml');
+  if(!caixa||caixa.dataset.fundido)return;caixa.dataset.fundido='1';
+  var rot=document.createElement('div');rot.className='rot';rot.textContent='Estilo';
+  var fileira=document.createElement('div');fileira.className='fileira';
+  caixa.querySelectorAll('button').forEach(function(b){fileira.appendChild(b)});
+  caixa.appendChild(rot);caixa.appendChild(fileira);
+})();
+</script>
+
+<script>
+(function(){
+  var caixa=document.getElementById('estilosXml'),btn=document.getElementById('temaBtn');
+  if(caixa&&btn&&btn.parentNode!==caixa)caixa.appendChild(btn);
+})();
+</script>
+
+<script>
+(function(){var btn=document.getElementById('temaBtn');if(btn)document.body.appendChild(btn);})();
 </script>
 </body>
 </html>
